@@ -2,6 +2,9 @@
 node_modules/
 .tmp/
 
+# 社区贡献的临时克隆（PR 在那里开，本仓不收）
+mcode-contributions/
+
 # 本地插件安装目标（不在仓库里，但防止误提交）
 *.log
 .DS_Store

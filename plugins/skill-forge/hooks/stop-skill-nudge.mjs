@@ -46,11 +46,12 @@ if (/SKILL\.md|\.minimax[\\/]skills|skills[\\/][a-z0-9-]+[\\/]/i.test(message)) 
 
 // ---- 信号 ----
 // 注意：中文不加 \b —— CJK 不属于 \w，\b 在中文边界不生效，会漏匹配
+// 中英文并列：只认中文动词会让英文会话里的提醒永不触发。
 const DONE_RE =
-  /(?:已(?:完成|实现|修复|配置|跑通|接入|部署|创建|重构)|跑通了?|搞定了?|worked|wrote|implemented|configured|got it working)/i;
+  /(?:已(?:完成|实现|修复|配置|跑通|接入|部署|创建|重构)|跑通了?|搞定了?|worked|wrote|implemented|configured|completed|finished|fixed|refactored|got it working)/i;
 
 const LESSON_RE =
-  /(?:坑|踩坑|陷阱|注意[:：]|教训|关键点|要点|根因|绕(?:过|开)|而不是|正确的是|必须用|不能用|gotcha|pitfall|root cause|caveat)/i;
+  /(?:坑|踩坑|陷阱|注意[:：]|教训|关键点|要点|根因|绕(?:过|开)|而不是|正确的是|必须用|不能用|gotcha|pitfall|root cause|caveat|note:|beware|must not|should not|instead of)/i;
 
 const PATH_RE = /(?:[\w.-]+[\\/][\w.-]+[\\/][\w.-]+|[\w-]+\.(?:js|ts|kt|py|json|md|toml|ya?ml|gradle|exe))/;
 

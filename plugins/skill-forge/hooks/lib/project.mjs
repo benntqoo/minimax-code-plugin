@@ -3,8 +3,8 @@
 // 为什么单独成文件：Stop 与 SessionStart 两个钩子都要用同一套判定，
 // 而这段逻辑里藏着一个必须显式挡掉的边界 ——
 //
-//   当工作区本身就是用户 home（cwd = C:\Users\Ben）时，
-//   「项目级 .minimax/skills」= C:\Users\Ben\.minimax\skills。
+//   当工作区本身就是用户 home（cwd = C:\Users\<name>）时，
+//   「项目级 .minimax/skills」= C:\Users\<name>\.minimax\skills。
 //   此时若照推，等于打着「项目专属」的旗号把 skill 写进一个全局性的位置。
 //
 // 依据：MiniMax Code 的技能目录约定
