@@ -4,9 +4,9 @@
 
 | 本包 | 上游来源 | 上游许可 |
 |---|---|---|
-| `plugins/skill-forge` | `D:\Code\zcode-plugin\plugins\skill-forge` | MIT |
-| `plugins/memory-loop` | `D:\Code\zcode-plugin\plugins\memory-loop` | MIT |
-| `plugins/project-guardrails` | `D:\Code\zcode-plugin\plugins\project-guardrails` | MIT |
+| `plugins/skill-forge` | `zcode-plugin/plugins/skill-forge` | MIT |
+| `plugins/memory-loop` | `zcode-plugin/plugins/memory-loop` | MIT |
+| `plugins/project-guardrails` | `zcode-plugin/plugins/project-guardrails` | MIT |
 
 上游作品：`zcode-plugin`，Copyright (c) 2026 Jrtou，MIT 许可。
 

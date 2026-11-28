@@ -2,7 +2,7 @@
 
 让 agent **在多步任务后自动沉淀可复用 skill**，并在**用的时候顺手修好已有的 skill**。
 
-移植自 `D:\Code\zcode-plugin\plugins\skill-forge`（ZCode 版，MIT）。本包是 MiniMax Code
+移植自 `zcode-plugin/plugins/skill-forge`（ZCode 版，MIT）。本包是 MiniMax Code
 本地插件（`.minimax-plugin/plugin.json`）。
 
 ## 它装了什么

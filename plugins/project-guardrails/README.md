@@ -2,7 +2,7 @@
 
 给**单个项目**声明约定、工具规则与会话开场索引，由**用户级**插件负责注入与执行。
 
-移植自 `D:\Code\zcode-plugin\plugins\project-guardrails`（ZCode 版，MIT）。本包是 MiniMax Code
+移植自 `zcode-plugin/plugins/project-guardrails`（ZCode 版，MIT）。本包是 MiniMax Code
 本地插件（`.minimax-plugin/plugin.json`）。
 
 ## 它补的是哪个缺口

@@ -2,7 +2,7 @@
 
 闭合 **MiniMax Code 的记忆回路** —— 把每轮产生的「记忆候选」变成会话开始时真的会被读到的长期记忆。
 
-移植自 `D:\Code\zcode-plugin\plugins\memory-loop`（ZCode 版，MIT）。本包是 MiniMax Code
+移植自 `zcode-plugin/plugins/memory-loop`（ZCode 版，MIT）。本包是 MiniMax Code
 本地插件（`.minimax-plugin/plugin.json`）。
 
 ## 它装了什么

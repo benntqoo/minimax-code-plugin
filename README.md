@@ -1,6 +1,6 @@
 # minimax-code-plugin
 
-**MiniMax Code 的本地插件源码仓** —— 把 `D:\Code\zcode-plugin`（ZCode 插件市场）里的三个机制插件
+**MiniMax Code 的本地插件源码仓** —— 把 `zcode-plugin`（ZCode 插件市场）里的三个机制插件
 移植成 MiniMax Code 的本地插件：安装一次，钩子直接派发，不需要逐仓库开信任。
 
 | 插件 | 一句话 | 钩子 |
@@ -16,7 +16,7 @@
 ## 目录结构
 
 ```
-D:\Code\minimax-code-plugin\
+minimax-code-plugin\
 ├── plugins/
 │   ├── skill-forge/            每个插件是一个独立包
 │   │   ├── .minimax-plugin/plugin.json
@@ -28,8 +28,8 @@ D:\Code\minimax-code-plugin\
 │   └── project-guardrails/
 ├── scripts/
 │   ├── validate.mjs            静态校验（清单/JSON/图标/包体/脚本语法）
-│   ├── test-hooks.mjs          钩子直调用例（12 项断言）
-│   └── install.ps1             校验 → 复制到数据目录 → 注入绝对路径 → 复校
+│   ├── test-hooks.mjs          钩子直调用例（13 项断言）
+│   └── install.ps1             校验 → 复制到数据目录 → 检查无写死路径 → 复校
 ├── NOTICE.md                   上游归属与移植改动清单
 └── LICENSE                     MIT
 ```
@@ -40,8 +40,8 @@ D:\Code\minimax-code-plugin\
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
 
-默认装到 `D:\IDE\MinimaxCode\,minimax\.minimax\plugins\<name>\`；别的数据目录用
-`-DataDir 'D:\other\.minimax'`。
+默认装到 `<DataDir>/plugins/<name>/`；别的数据目录用
+`-DataDir '<其它数据目录>/.minimax'`。
 
 脚本做四件事：
 
@@ -60,12 +60,12 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 
 ```powershell
 node scripts\validate.mjs      # 静态校验：清单/JSON/图标/包体上限/脚本语法
-node scripts\test-hooks.mjs    # 钩子直调：12 项断言，不需要装插件、不需要开新会话
+node scripts\test-hooks.mjs    # 钩子直调：13 项断言，不需要装插件、不需要开新会话
 ```
 
 装好之后的端到端验证：
 
-1. 开新会话，看会话顶部有没有 `[guardrails]` / `[entrypoints]` / `[memory-loop]` 前缀的注入块
+1. 开新会话，看会话顶部有没有 `[guardrails]` / `[entrypoints]` / `[memory-loop]` / `[skill-forge]` 前缀的注入块
    （有账本载体或已蒸馏记忆的项目才有）。
 2. 在项目里试一条会被规则拦的操作 —— 例如配置里禁了 `npm install`，执行 `bash` 时应看到
    `[guardrails]` 的拒绝理由。

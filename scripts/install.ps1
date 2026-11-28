@@ -13,7 +13,7 @@
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\install.ps1
-  powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -DataDir 'D:\other\.minimax'
+  powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -DataDir '<其它数据目录>\.minimax'
 #>
 [CmdletBinding()]
 param(
