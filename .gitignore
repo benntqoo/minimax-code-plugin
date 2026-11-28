@@ -1,0 +1,12 @@
+# 依赖与构建产物
+node_modules/
+.tmp/
+
+# 本地插件安装目标（不在仓库里，但防止误提交）
+*.log
+.DS_Store
+Thumbs.db
+
+# 编辑器
+.vscode/
+.idea/

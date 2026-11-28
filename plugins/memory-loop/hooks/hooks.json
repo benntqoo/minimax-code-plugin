@@ -1,0 +1,29 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/collect-candidate.mjs\"",
+            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\collect-candidate.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/recall-memory.mjs\"",
+            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\recall-memory.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

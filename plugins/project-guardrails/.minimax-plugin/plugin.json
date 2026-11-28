@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "name": "project-guardrails",
+  "displayName": "Project Guardrails（项目护栏）",
+  "version": "1.0.0",
+  "description": "以用户级插件代读项目声明：会话开场注入项目约定与待办账本索引，工具调用前按规则 deny/ask。零配置即生效，声明写在 <repo>/.agents/guardrails.json。",
+  "author": "Jrtou",
+  "icon": "icon.png",
+  "darkIcon": "icon-dark.png",
+  "category": "Productivity",
+  "exampleQueries": [
+    "给这个项目加一条不许用 npm install 的规则",
+    "检查一下本项目的 guardrails 配置合不合规",
+    "这个仓库的约定和待办账本现在是什么状态"
+  ],
+  "apps": [],
+  "mcpServers": [],
+  "skills": [
+    "skills/guardrails/SKILL.md"
+  ],
+  "agents": [],
+  "hooks": [
+    "hooks/hooks.json"
+  ]
+}
