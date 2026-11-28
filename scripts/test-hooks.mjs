@@ -186,7 +186,7 @@ check("memory-loop / 同一内容重复 → 去重不重复落盘", () => {
   return "去重生效";
 });
 
-check("memory-loop / SessionStart → 注入 MEMORY.md", () => {
+check("memory-loop / SessionStart → 注入 MEMORY.md + 插件根", () => {
   const root = makeProject("ml-recall", {
     ".agents/memory/MEMORY.md": "<!-- memory-loop -->\n- 本项目用 pnpm，不用 npm\n",
   });
@@ -201,6 +201,8 @@ check("memory-loop / SessionStart → 注入 MEMORY.md", () => {
   const ctx = out.hookSpecificOutput?.additionalContext ?? "";
   assert(ctx.includes("[memory-loop]"), "注入内容应带 [memory-loop] 前缀");
   assert(ctx.includes("pnpm"), "注入内容应含记忆正文");
+  assert(ctx.includes("插件根"), "注入内容应含插件根路径（技能据此定位 CLI）");
+  assert(ctx.includes("plugins"), "插件根应为插件安装目录");
   return `注入 ${ctx.length} 字符`;
 });
 

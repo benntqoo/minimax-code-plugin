@@ -96,13 +96,14 @@ foreach ($dir in Get-ChildItem -LiteralPath $pluginsSrc -Directory | Sort-Object
   }
 
   # 注入插件绝对路径占位符
+  # 历史：memory-loop 的技能曾用 __MINIMAX_PLUGIN_ROOT__ 占位符，指向本插件的绝对路径。
+  # 现在改成**运行时由钩子注入**（SessionStart 的 [memory-loop] 块会给出插件根），
+  # 所以安装后的包与源码仓逐字节一致 —— 没有第二份真源，也不会有路径漂移。
   $replaced = 0
   Get-ChildItem -LiteralPath $target -Recurse -File -Include *.md,*.mjs,*.json | ForEach-Object {
     $text = [System.IO.File]::ReadAllText($_.FullName)
     if ($text.Contains('__MINIMAX_PLUGIN_ROOT__')) {
-      $text = $text.Replace('__MINIMAX_PLUGIN_ROOT__', $target)
-      [System.IO.File]::WriteAllText($_.FullName, $text, $utf8NoBom)
-      $replaced++
+      throw "文件里还有路径占位符：$($_.FullName) —— 插件根应改为运行时注入，不要在文件里写死路径。"
     }
   }
   if ($replaced -gt 0) { Write-Ok "已注入绝对路径（$replaced 个文件）" }

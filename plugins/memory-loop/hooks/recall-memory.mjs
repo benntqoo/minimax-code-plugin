@@ -61,5 +61,16 @@ if (candCount > distilled) {
   );
 }
 
+// 插件根路径随注入一起给出。
+//
+// 为什么：蒸馏技能要调用本插件的 CLI（status/commit），而 CLI 的位置随安装路径而变 ——
+// 插件可能装在任何数据目录里。把绝对路径写死在 SKILL.md 里既不可移植，也会把
+// 本机路径泄露进仓库。钩子进程拿得到 PLUGIN_ROOT，在这里告诉模型一次即可。
 if (parts.length === 0) emitPass();
+
+const pluginRoot = process.env.PLUGIN_ROOT || process.env.MINIMAX_PLUGIN_ROOT || "";
+if (pluginRoot) {
+  parts.push(`[memory-loop] 插件根（蒸馏技能据此调用 CLI）：${pluginRoot}`);
+}
+
 emitContext("SessionStart", parts.join("\n\n"));

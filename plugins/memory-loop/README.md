@@ -65,9 +65,16 @@ plugins/memory-loop/
 
 ## 路径注入说明
 
-`skills/memory-loop/SKILL.md` 里的 `__MINIMAX_PLUGIN_ROOT__` 是**安装时注入的插件绝对路径**
-（由 `scripts/install.ps1` 在复制到数据目录时替换）。源码仓里保留占位符，
-这样路径这一处只有一份真源 —— 部署配置属于安装步骤。
+蒸馏技能要调用本插件的 CLI（`hooks/lib/project.mjs status|commit`），而 CLI 的位置随安装路径而变。
+
+**插件根路径在运行时由钩子给出**：`SessionStart` 的 `[memory-loop]` 注入块里带一行
+`[memory-loop] 插件根（蒸馏技能据此调用 CLI）：<路径>` —— 钩子进程拿得到 `PLUGIN_ROOT`，
+在那里告诉模型一次即可。
+
+这样做的两个好处：
+
+- **安装后的包与源码仓逐字节一致** —— 没有"源码一份、安装一份"的双真源，也不会路径漂移。
+- **可移植** —— 包里不含任何本机绝对路径，换机器、换数据目录、装到别人机器上都成立。
 
 ## 已知边界
 

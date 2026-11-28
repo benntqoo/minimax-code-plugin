@@ -47,8 +47,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 
 1. 跑 `scripts/validate.mjs` —— **静态校验不过就不装**
 2. 复制到 `<DataDir>/plugins/<name>/`（目标已存在且是同名插件才覆盖，否则停下来问）
-3. 把 `SKILL.md` 里的 `__MINIMAX_PLUGIN_ROOT__` 替换成安装后的**绝对路径**
-   （部署配置属于安装步骤；源码仓保留占位符，路径只有一份真源）
+3. 检查包里没有写死的本机绝对路径（插件根路径由钩子在运行时注入，见下）
 4. 对装出来的包再校验一次
 
 **装完还要做两件事：**

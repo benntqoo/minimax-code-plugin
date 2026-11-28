@@ -15,21 +15,31 @@ descriptions:
 
 ## 路径从哪来（重要：不要自己拼路径）
 
-记忆目录**不要在本文件里写死**，也不要凭记忆假设它在哪个目录。
-仓库可以用 `guardrails.json` 的 `memory.dir` 改它，钩子写候选时用的就是那套解析。
-**路径的唯一真源是钩子模块**，本技能一律调它：
+记忆目录与插件根路径**都来自会话开场的 `[memory-loop]` 注入块**。那段文本里有三行：
+
+```
+[memory-loop] 本项目长期记忆（<memoryDir>/MEMORY.md）: ...
+[memory-loop] 有 N 条未蒸馏候选（共 M 条，<memoryDir>/candidates.jsonl）。
+[memory-loop] 插件根（蒸馏技能据此调用 CLI）：<插件根>
+```
+
+**从注入块里取这两个绝对路径**（插件根 → CLI 位置，memoryDir → 记忆落点），不要凭记忆假设，
+也不要自己拼 —— 仓库可以用 `guardrails.json` 的 `memory.dir` 改记忆目录，而钩子写候选时用的
+就是那套解析，自己拼会拼错。
+
+有注入块时，路径的唯一真源是钩子模块，一律调它：
 
 ```bash
-ML="__MINIMAX_PLUGIN_ROOT__/hooks/lib/project.mjs"
+ML="<插件根>/hooks/lib/project.mjs"
 node "$ML" status                        # → JSON: {root, memoryDir, candidates, distilled, pending}
 ```
 
 `memoryDir` 是绝对路径，后面所有读写都用它的输出，不要改用相对路径（从子目录触发时会落空）。
 输出里出现 `error` 字段就是失败 —— **停下来报告，不要回退到自己猜的路径**。
 
-> `__MINIMAX_PLUGIN_ROOT__` 是安装时注入的插件绝对路径。若该文件不存在（插件被移动过），
-> 退回 `<repo>/.agents/memory/`，并手工把 `<memoryDir>/state.json` 的 `distilled` 更新为
-> 候选总行数 —— 但那属于降级路径，先报告再决定。
+**没有注入块**（本项目还没有任何记忆）→ 本轮没有可蒸馏的东西。若用户仍要求整理，
+按项目默认落点 `<repo>/.agents/memory/` 处理，并说明：`memory.dir` 覆盖在这种情形下无法确认，
+游标 `state.json` 需手工写成 `{"distilled": <candidates.jsonl 的行数>}`。
 
 ## 步骤
 
