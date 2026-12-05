@@ -6,7 +6,7 @@
 | 插件 | 一句话 | 钩子 |
 |---|---|---|
 | [`skill-forge`](plugins/skill-forge) | 多步任务后自动把可复用做法沉淀成**项目级** skill，用的时候顺手修正已有 skill | `Stop` + `SessionStart(compact\|clear)` |
-| [`memory-loop`](plugins/memory-loop) | 闭合记忆回路：Stop 自产候选 → 蒸馏成 `MEMORY.md` → 会话开场自动注入 | `Stop` + `SessionStart` |
+| [`memory-loop`](plugins/memory-loop) | 闭合记忆回路：agent 收尾时用 `memory-add` 技能写事实候选 → `memory-loop` 技能蒸馏成 `MEMORY.md` → 会话开场自动注入 | `SessionStart` |
 | [`project-guardrails`](plugins/project-guardrails) | 项目级约定、工具规则、会话开场账本索引，由**用户级**插件代读 | `SessionStart` ×2 + `PreToolUse` |
 
 三个插件各成一个独立包，可单独启停。
@@ -60,13 +60,15 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 
 ```powershell
 node scripts\validate.mjs      # 静态校验：清单/JSON/图标/包体上限/脚本语法
-node scripts\test-hooks.mjs    # 钩子直调：13 项断言，不需要装插件、不需要开新会话
+node scripts\test-hooks.mjs    # 钩子直调：21 项断言，不需要装插件、不需要开新会话
 ```
 
 装好之后的端到端验证：
 
-1. 开新会话，看会话顶部有没有 `[guardrails]` / `[entrypoints]` / `[memory-loop]` / `[skill-forge]` 前缀的注入块
-   （有账本载体或已蒸馏记忆的项目才有）。
+1. 开新会话，看会话顶部有没有 `[guardrails]` / `[entrypoints]` / `[memory-loop]` / `[skill-forge]` 前缀的注入块。
+   `[memory-loop]` 每次都会发（插件根 + 「怎样新增事实」提示）；`[guardrails]` 要项目里有
+   `guardrails.json` 的 `context[]`；`[entrypoints]` 要项目里有账本载体；`[skill-forge]` 只在
+   compact / clear 之后发。
 2. 在项目里试一条会被规则拦的操作 —— 例如配置里禁了 `npm install`，执行 `bash` 时应看到
    `[guardrails]` 的拒绝理由。
 3. 跑一个踩坑的多步任务，看回复末尾有没有写入 `<项目>/.minimax/skills/` 的动作。
@@ -90,10 +92,12 @@ node scripts\test-hooks.mjs    # 钩子直调：13 项断言，不需要装插�
    MiniMax Code 只自动读**项目根**的 `AGENTS.md`，没有等价的用户级常驻规则入口。
    想让铁律常驻，把三条抄进项目根 `AGENTS.md` 即可。
 
-2. **memory-loop 的两段式合并成一段。**
-   ZCode 版是**消费者** —— 上游用户级 `stop-memory.js` 往一个全局 jsonl 只写不读，本插件再按
-   `cwd` 分流。MiniMax 没有这个上游，于是改为 **Stop 钩子直接自产候选、直接写进当前项目**：
-   全局 jsonl 与「消费游标」都不再需要。
+2. **memory-loop 不做自动抓取。**
+   早期版本（以及本仓 11-28 的第一版）是 Stop 钩子截「回复前 400 字」当候选。上游在 1.1.0 弃掉了这条路
+   —— 自动抓取产出的九成以上是被截断的汇报开头，原始候选还会随公开仓进 git。本仓已同步：
+   **候选由 agent 在收尾时用 `memory-add` 技能自己写**（一条事实一个文件，落在
+   `<repo>/.agents/memory/inbox/`），`memory-loop` 技能按需蒸馏，钩子只剩 `SessionStart` 注入。
+   `inbox/`、`candidates.jsonl`、`state.json` 都不入库（根 `.gitignore`），公开仓只提交蒸馏后的 `MEMORY.md`。
 
 每个插件的 `README.md` 里有逐条差异表。
 
@@ -103,10 +107,15 @@ node scripts\test-hooks.mjs    # 钩子直调：13 项断言，不需要装插�
   依赖 PATH 里的 `node`。
 - **钩子配置在会话启动时快照** —— 装完 / 改完要开新会话。
 - **fail-open 是刻意的**：配置读不到、JSON 坏、正则写错 → 一律放行，绝不把会话卡死。
-  这不是安全边界，是防手滑。
-- **记忆候选质量取决于启发式** —— 命中条件较宽松，`candidates.jsonl` 里会有不少该丢的条目，
-  蒸馏那一步要做筛选。
+  这不是安全边界，是防手滑。放行分两种，遥测里可区分：真放行记 `pass`，入口兜底记 `fail_open`
+  并带错误摘要（`${PLUGIN_DATA}/telemetry.jsonl`）。
+- **记忆候选质量取决于 agent 自己** —— 不再有自动抓取，写不写、写得准不准都由模型判断；
+  蒸馏那一步仍然要做筛选。
 - **`PreToolUse` 上的进程启动开销是真实成本** —— 一轮几十次工具调用会累积成秒级延迟。
-  嫌慢就把 `hooks.json` 里的 matcher 收窄成 `"bash|write|edit"`。
-- **未做**：taste-skill（1636 文件 / 34.9 MiB，超 MiniMax 的 1024 文件上限；Stop 闸门要 600 秒，
-  超 10 秒上限）与 impeccable（上游 vendor，含二进制引擎）不在本次移植范围。
+  嫌慢可以把 `hooks.json` 里的 matcher 收窄成 `"bash|write|edit"` —— 但规则是按 `tool` 逐条声明的，
+  收窄后针对其它工具（`task` / `web_fetch` / `read` 等）的规则会**静默失效**。
+- **注入体积有硬上限**：project-guardrails 的 `context[]` 注入 ≤ 20000 字符、entrypoints 总 ≤ 6000、
+  memory-loop 的 `MEMORY.md` ≤ 4000。宿主的 stdout 上限是 64 KiB、溢出即杀进程 —— 没有这些上限时
+  一份很长的约定会让整块注入静默消失。
+- **未做**：impeccable（上游 vendor，含二进制引擎）不在移植范围。
+  上游的 `taste-skill` 已移出市场（`a127787`），本节原先对它的说明作废。

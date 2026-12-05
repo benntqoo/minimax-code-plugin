@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "project-guardrails",
   "displayName": "Project Guardrails（项目护栏）",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "以用户级插件代读项目声明：会话开场注入项目约定与待办账本索引，工具调用前按规则 deny/ask。零配置即生效，声明写在 <repo>/.agents/guardrails.json。",
   "author": "Jrtou",
   "icon": "icon.png",

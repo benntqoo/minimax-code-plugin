@@ -1,17 +1,21 @@
 #!/usr/bin/env node
-// 直调每个钩子脚本，用代表性 payload 断言输出 —— 不需要装插件、不需要开新会话。
+// 直调每个钩子脚本 / CLI，用代表性 payload 断言输出 —— 不需要装插件、不需要开新会话。
 //
 // 覆盖：
-//   skill-forge        Stop 推一轮 / stop_hook_active 时放行 / 无信号时放行 / compact 后重注入
-//   memory-loop        Stop 自产候选 / 重复内容去重 / SessionStart 注入 MEMORY.md
-//   project-guardrails PreToolUse deny / SessionStart 注入约定 / SessionStart 注入账本索引
+//   skill-forge        Stop 推一轮 / stop_hook_active 时放行 / 无信号时放行 / compact 后重注入 /
+//                       同 session 第二次节流放行
+//   memory-loop        add 写候选 / 同文重复不覆盖 / SessionStart 注入（MEMORY.md + 插件根 +
+//                       memory-add 提示）/ 空项目仍注入插件根 / CLI status→pending→clear-inbox
+//   project-guardrails PreToolUse deny / 未命中放行 / SessionStart 注入约定 / 注入账本索引 /
+//                       BOM 容错 / 逐字段匹配三条 / context 超长截断
+//   io 库              emitFailOpen 的空输出 + exit 0 + fail_open 遥测；六个入口的顶层 catch 接线
 //
 // 用法：node scripts/test-hooks.mjs
 // 退出码 0 = 全通过；1 = 有失败。
 //
 // 夹具落在 <repo>/.tmp/hooktests/ 下（已 gitignore），**故意不删** —— 便于失败后人工查看。
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -38,8 +42,8 @@ function makeProject(name, files = {}) {
   return root;
 }
 
-/** 直调一个钩子脚本，返回 {status, stdout, stderr}。 */
-function runHook(plugin, script, payload, cwd) {
+/** 直调一个钩子脚本，返回 {status, stdout, stderr, dataDir}。 */
+function runHook(plugin, script, payload, cwd, opts = {}) {
   const pluginRoot = join(REPO, "plugins", plugin);
   const dataDir = join(FIXTURES, "_plugindata", plugin);
   mkdirSync(dataDir, { recursive: true });
@@ -53,10 +57,26 @@ function runHook(plugin, script, payload, cwd) {
       MINIMAX_PLUGIN_ROOT: pluginRoot,
       PLUGIN_DATA: dataDir,
       MINIMAX_PROJECT_DIR: cwd,
-      PLUGIN_TELEMETRY: "off",
+      // 遥测默认关掉（测试不该往数据目录堆日志）；要断言遥测的用例显式打开。
+      // CI 置空串：io 库在 CI 下会跳过遥测，而这里是本地直调。
+      PLUGIN_TELEMETRY: opts.telemetry ? "on" : "off",
+      CI: "",
     },
   });
-  return { status: res.status, stdout: res.stdout ?? "", stderr: res.stderr ?? "" };
+  return { status: res.status, stdout: res.stdout ?? "", stderr: res.stderr ?? "", dataDir };
+}
+
+/** 读某个插件数据目录里遥测的最后一行；没有就 null。 */
+function lastTelemetry(dataDir) {
+  const f = join(dataDir, "telemetry.jsonl");
+  if (!existsSync(f)) return null;
+  const lines = readFileSync(f, "utf-8").trim().split("\n").filter(Boolean);
+  if (!lines.length) return null;
+  try {
+    return JSON.parse(lines[lines.length - 1]);
+  } catch {
+    return null;
+  }
 }
 
 function parseOut(stdout) {
@@ -148,45 +168,46 @@ check("skill-forge / SessionStart(compact) → 重新注入三铁律", () => {
 // memory-loop
 // ---------------------------------------------------------------------------
 
-const CANDIDATE_MSG = "已修复 src/components/Foo.tsx 的路径解析问题，根因是没有用 path.resolve，改完已配置完毕。";
+const ML_CLI = join(REPO, "plugins", "memory-loop", "hooks", "lib", "project.mjs");
 
-check("memory-loop / Stop 命中信号 → 写出候选", () => {
-  const root = makeProject("ml-candidate");
-  const r = runHook("memory-loop", "collect-candidate.mjs", {
-    hook_event_name: "Stop",
-    session_id: "m1",
-    cwd: root,
-    last_assistant_message: CANDIDATE_MSG,
-  }, root);
-  assert(r.status === 0, `退出码应为 0，实际 ${r.status}（stderr: ${r.stderr.slice(0, 300)}）`);
-  assert(r.stdout.trim() === "", "Stop 是纯副作用，不应有输出");
-  const cand = join(root, ".agents", "memory", "candidates.jsonl");
-  assert(existsSync(cand), `候选文件应被创建：${cand}`);
-  const lines = readFileSync(cand, "utf-8").trim().split("\n").filter(Boolean);
-  assert(lines.length === 1, `应有 1 条候选，实际 ${lines.length}`);
-  const rec = JSON.parse(lines[0]);
-  assert(rec.signals.includes("文件改动"), `signals 应含「文件改动」，实际 ${rec.signals}`);
-  assert(rec.summary.length > 0, "summary 不应为空");
-  return `1 条候选：${rec.signals}`;
+/** 调 memory-loop 的 CLI 子命令；args 里必须显式带 --cwd（上游去掉了第二个位置参数）。 */
+function runMlCli(args, cwd) {
+  const res = spawnSync("node", [ML_CLI, ...args, "--cwd", cwd], { encoding: "utf-8", cwd });
+  return { status: res.status, stdout: res.stdout ?? "", stderr: res.stderr ?? "" };
+}
+
+check("memory-loop / add 写入一条事实候选 → 收件箱 1 个文件", () => {
+  const root = makeProject("ml-add", {});
+  const r = runMlCli(["add", "--type", "pitfall", "--fact", "Windows 上 PowerShell 5.1 读无 BOM 的中文路径会乱码"], root);
+  assert(r.status === 0, `add 退出码应为 0，实际 ${r.status}（stderr: ${r.stderr.slice(0, 300)}）`);
+  const out = JSON.parse(r.stdout);
+  assert(out.added === true, `added 应为 true，实际 ${JSON.stringify(out)}`);
+  assert(out.pending === 1, `pending 应为 1，实际 ${out.pending}`);
+  const inbox = join(root, ".agents", "memory", "inbox");
+  const files = readdirSync(inbox).filter((f) => f.endsWith(".json"));
+  assert(files.length === 1, `收件箱应有 1 个候选文件，实际 ${files.length}`);
+  const rec = JSON.parse(readFileSync(join(inbox, files[0]), "utf-8"));
+  assert(rec.type === "pitfall" && rec.fact.includes("PowerShell"), `记录内容不对：${JSON.stringify(rec)}`);
+  assert(!existsSync(join(root, ".agents", "memory", "candidates.jsonl")), "旧版 candidates.jsonl 不应再出现");
+  return `1 条候选：${rec.type}`;
 });
 
-check("memory-loop / 同一内容重复 → 去重不重复落盘", () => {
-  const root = makeProject("ml-dedup");
-  const payload = {
-    hook_event_name: "Stop",
-    session_id: "m2",
-    cwd: root,
-    last_assistant_message: CANDIDATE_MSG,
-  };
-  runHook("memory-loop", "collect-candidate.mjs", payload, root);
-  runHook("memory-loop", "collect-candidate.mjs", { ...payload, session_id: "m3" }, root);
-  const cand = join(root, ".agents", "memory", "candidates.jsonl");
-  const lines = readFileSync(cand, "utf-8").trim().split("\n").filter(Boolean);
-  assert(lines.length === 1, `去重后应仍是 1 条，实际 ${lines.length}`);
-  return "去重生效";
+check("memory-loop / 同文重复 add → duplicate 且不覆盖原记录", () => {
+  const root = makeProject("ml-dedup", {});
+  const args = ["add", "--type", "pitfall", "--fact", "同一条事实写两次不该覆盖"];
+  const first = JSON.parse(runMlCli(args, root).stdout);
+  assert(first.added === true, "第一次应 added");
+  const inbox = join(root, ".agents", "memory", "inbox");
+  const file = join(inbox, readdirSync(inbox).find((f) => f.endsWith(".json")));
+  const before = readFileSync(file, "utf-8");
+  const second = JSON.parse(runMlCli(args, root).stdout);
+  assert(second.duplicate === true && second.added === false, `第二次应是 duplicate 且不写：${JSON.stringify(second)}`);
+  assert(second.pending === 1, `pending 应仍是 1，实际 ${second.pending}`);
+  assert(readFileSync(file, "utf-8") === before, "原记录（时间戳等）不应被覆盖");
+  return "去重不丢信息";
 });
 
-check("memory-loop / SessionStart → 注入 MEMORY.md + 插件根", () => {
+check("memory-loop / SessionStart → 注入 MEMORY.md + 插件根 + memory-add 提示", () => {
   const root = makeProject("ml-recall", {
     ".agents/memory/MEMORY.md": "<!-- memory-loop -->\n- 本项目用 pnpm，不用 npm\n",
   });
@@ -203,24 +224,50 @@ check("memory-loop / SessionStart → 注入 MEMORY.md + 插件根", () => {
   assert(ctx.includes("pnpm"), "注入内容应含记忆正文");
   assert(ctx.includes("插件根"), "注入内容应含插件根路径（技能据此定位 CLI）");
   assert(ctx.includes("plugins"), "插件根应为插件安装目录");
+  assert(ctx.includes("memory-add"), "应提示用 memory-add 技能写事实");
+  assert(!ctx.includes("/memory-add"), "MiniMax 无 command 能力，不应出现斜杠命令写法");
   return `注入 ${ctx.length} 字符`;
 });
 
-check("memory-loop / project.mjs status 与 commit", () => {
-  const root = makeProject("ml-cli", {
-    ".agents/memory/candidates.jsonl": '{"signals":"决策","summary":"x"}\n',
-  });
-  const script = join(REPO, "plugins", "memory-loop", "hooks", "lib", "project.mjs");
-  const s1 = spawnSync("node", [script, "status", root], { encoding: "utf-8" });
-  assert(s1.status === 0, `status 退出码应为 0，实际 ${s1.status}`);
-  const st = JSON.parse(s1.stdout);
-  assert(st.candidates === 1 && st.distilled === 0 && st.pending === 1, `status 数值不对：${s1.stdout}`);
+check("memory-loop / 空项目（无记忆无候选）→ 仍注入插件根", () => {
+  const root = makeProject("ml-empty", {});
+  const r = runHook("memory-loop", "recall-memory.mjs", {
+    hook_event_name: "SessionStart",
+    session_id: "m5",
+    cwd: root,
+    source: "startup",
+  }, root);
+  const out = parseOut(r.stdout);
+  assert(out, `空项目也应输出注入块，实际：${r.stdout.slice(0, 200)}`);
+  const ctx = out.hookSpecificOutput?.additionalContext ?? "";
+  assert(ctx.includes("插件根"), "无记忆时也必须给插件根，否则技能找不到 CLI");
+  assert(ctx.includes("memory-add"), "无记忆时也要提示怎样新增事实");
+  return `注入 ${ctx.length} 字符`;
+});
+
+check("memory-loop / CLI status → pending → clear-inbox", () => {
+  const root = makeProject("ml-cli", {});
+  const s0 = runMlCli(["status"], root);
+  assert(s0.status === 0, `status 退出码应为 0，实际 ${s0.status}`);
+  const st = JSON.parse(s0.stdout);
+  assert(st.pending === 0, `初始 pending 应为 0，实际 ${st.pending}`);
+  assert(st.memory && st.memory.exists === false, `memory 应报不存在：${s0.stdout}`);
   assert(st.memoryDir.includes(".agents"), `memoryDir 应指向 .agents：${st.memoryDir}`);
-  const s2 = spawnSync("node", [script, "commit", root], { encoding: "utf-8" });
-  assert(s2.status === 0, `commit 退出码应为 0，实际 ${s2.status}`);
-  const st2 = JSON.parse(s2.stdout);
-  assert(st2.distilled === 1 && st2.pending === 0, `commit 后游标不对：${s2.stdout}`);
-  return "status/commit 正常";
+
+  runMlCli(["add", "--type", "fact", "--fact", "构建产物在 dist/ 下"], root);
+  const s1 = JSON.parse(runMlCli(["status"], root).stdout);
+  assert(s1.pending === 1, `add 后 pending 应为 1，实际 ${s1.pending}`);
+
+  const p = runMlCli(["pending"], root);
+  assert(p.status === 0, `pending 退出码应为 0，实际 ${p.status}`);
+  const lines = p.stdout.trim().split("\n").filter(Boolean);
+  assert(lines.length === 1, `pending 应每行一条，实际 ${lines.length} 行`);
+  assert(JSON.parse(lines[0]).fact.includes("dist/"), "pending 内容不对");
+
+  const c = JSON.parse(runMlCli(["clear-inbox"], root).stdout);
+  assert(c.cleared === 1 && c.pending === 0, `clear-inbox 应清 1 条：${JSON.stringify(c)}`);
+  assert(!existsSync(join(root, ".agents", "memory", "inbox")), "清空后收件箱目录应被删掉");
+  return "status/pending/clear-inbox 正常";
 });
 
 // ---------------------------------------------------------------------------
@@ -326,6 +373,182 @@ check("project-guardrails / 带 BOM 的配置文件也能生效", () => {
   assert(out.hookSpecificOutput?.permissionDecision === "deny",
     `BOM 文件应被正常解析并拦截，实际 ${JSON.stringify(out.hookSpecificOutput?.permissionDecision)}`);
   return "BOM 容错生效";
+});
+
+// ---------------------------------------------------------------------------
+// 逐字段匹配（规则正则对 tool_input 的每个字段各试一次，不再拼成一整段）
+// ---------------------------------------------------------------------------
+
+const ENV_RULE = JSON.stringify({
+  version: 1,
+  context: [],
+  rules: [{ tool: "write", pattern: "\\.env$", action: "ask", reason: "确认：这是要写 .env 吗？" }],
+}, null, 2);
+
+check("project-guardrails / 逐字段：带 content 的写入，\\.env$ 仍命中", () => {
+  const root = makeProject("pg-perfield-env", { ".agents/guardrails.json": ENV_RULE });
+  const r = runHook("project-guardrails", "pretooluse-guard.mjs", {
+    hook_event_name: "PreToolUse",
+    session_id: "pf1",
+    cwd: root,
+    tool_name: "write",
+    // content 排在 file_path 之后 —— 旧的「拼成一整段」实现里 $ 只锚在整段结尾，这条永不命中
+    tool_input: { file_path: "app/.env", content: "TOKEN=abc" },
+  }, root);
+  const out = parseOut(r.stdout);
+  assert(out, `stdout 应是 JSON，实际：${r.stdout.slice(0, 200)}`);
+  assert(out.hookSpecificOutput?.permissionDecision === "ask",
+    `应命中 ask，实际 ${JSON.stringify(out.hookSpecificOutput?.permissionDecision)}`);
+  return "file_path 字段单独命中";
+});
+
+check("project-guardrails / 逐字段：^ 锚在每个字段自己的开头", () => {
+  const root = makeProject("pg-perfield-anchor", {
+    ".agents/guardrails.json": JSON.stringify({
+      version: 1,
+      context: [],
+      rules: [{ tool: "write", pattern: "^npm install", action: "ask", reason: "锚点测试" }],
+    }),
+  });
+  const r = runHook("project-guardrails", "pretooluse-guard.mjs", {
+    hook_event_name: "PreToolUse",
+    session_id: "pf2",
+    cwd: root,
+    tool_name: "write",
+    // 命中项在第二个字段 —— 旧的拼接实现里 ^ 只锚在整段开头，这条不命中
+    tool_input: { file_path: "notes.md", description: "npm install lodash" },
+  }, root);
+  const out = parseOut(r.stdout);
+  assert(out, `stdout 应是 JSON，实际：${r.stdout.slice(0, 200)}`);
+  assert(out.hookSpecificOutput?.permissionDecision === "ask",
+    `第二个字段也应参与匹配，实际 ${JSON.stringify(out.hookSpecificOutput?.permissionDecision)}`);
+  return "description 字段单独命中";
+});
+
+check("project-guardrails / 逐字段：横跨两个字段的模式不再命中", () => {
+  const root = makeProject("pg-perfield-span", {
+    ".agents/guardrails.json": JSON.stringify({
+      version: 1,
+      context: [],
+      rules: [{ tool: "bash", pattern: "ls\\nrm -rf", action: "deny", reason: "跨字段" }],
+    }),
+  });
+  const r = runHook("project-guardrails", "pretooluse-guard.mjs", {
+    hook_event_name: "PreToolUse",
+    session_id: "pf3",
+    cwd: root,
+    tool_name: "bash",
+    tool_input: { command: "ls", description: "rm -rf" },
+  }, root);
+  assert(r.stdout.trim() === "", `跨字段模式不该命中，实际：${r.stdout.slice(0, 200)}`);
+  return "跨字段模式已失效（预期行为）";
+});
+
+// ---------------------------------------------------------------------------
+// 入口顶层兜底：库函数抛错 → 空输出 + exit 0，遥测记 fail_open
+//
+// 为什么不做「故障注入后跑入口」：入口对入参做了防御（`resolveProject` 把 cwd 强转成字符串、
+// `matchFields` / `evaluate` 各自吞掉异常），从 payload 侧构造不出确定性的抛错。上游用
+// `--import` 预载补丁注入故障；这里改成两条更稳的断言：
+//   ① 机制单测 —— 直接调 `emitFailOpen`，断言空输出 + exit 0 + 遥测 fail_open 带错误摘要；
+//   ② 接线结构断言 —— 每个入口的顶层 catch 必须调 `emitFailOpen(err)`，不能退回 `emitPass()`。
+// ---------------------------------------------------------------------------
+
+/** 在独立进程里 import 某个插件的 io.mjs 并执行一段代码（用于 io 库单测）。 */
+function runIoUnit(plugin, body) {
+  const ioPath = join(REPO, "plugins", plugin, "hooks", "lib", "io.mjs");
+  const dataDir = join(FIXTURES, "_plugindata", plugin);
+  mkdirSync(dataDir, { recursive: true });
+  const code = [
+    'import { pathToFileURL } from "node:url";',
+    `const m = await import(pathToFileURL(${JSON.stringify(ioPath)}).href);`,
+    body,
+  ].join("\n");
+  const res = spawnSync("node", ["--input-type=module", "-e", code], {
+    encoding: "utf-8",
+    cwd: REPO,
+    env: { ...process.env, PLUGIN_DATA: dataDir, PLUGIN_TELEMETRY: "on", CI: "" },
+  });
+  return { status: res.status, stdout: res.stdout ?? "", stderr: res.stderr ?? "", dataDir };
+}
+
+check("io / emitFailOpen → 空输出 + exit 0 + 遥测 fail_open 带错误摘要", () => {
+  const r = runIoUnit("project-guardrails", 'm.emitFailOpen(new TypeError("boom"));');
+  assert(r.status === 0, `退出码应为 0，实际 ${r.status}（stderr: ${r.stderr.slice(0, 300)}）`);
+  assert(r.stdout.trim() === "", `兜底放行不应有输出，实际：${r.stdout.slice(0, 200)}`);
+  const t = lastTelemetry(r.dataDir);
+  assert(t, "应写出一行遥测");
+  assert(t.outcome === "fail_open", `outcome 应为 fail_open，实际 ${JSON.stringify(t.outcome)}`);
+  assert(typeof t.error === "string" && t.error.includes("boom"),
+    `错误摘要应含原始消息，实际 ${JSON.stringify(t.error)}`);
+  assert(t.error.length <= 300, `错误摘要应 ≤ 300 字符，实际 ${t.error.length}`);
+  return `fail_open：${t.error.slice(0, 60)}`;
+});
+
+const ENTRY_SCRIPTS = [
+  ["project-guardrails", "pretooluse-guard.mjs"],
+  ["project-guardrails", "session-rules.mjs"],
+  ["project-guardrails", "session-entrypoints.mjs"],
+  ["skill-forge", "stop-skill-nudge.mjs"],
+  ["skill-forge", "session-skill-rules.mjs"],
+  ["memory-loop", "recall-memory.mjs"],
+];
+
+check("入口兜底：每个入口的顶层 catch 都走 emitFailOpen（不是 emitPass）", () => {
+  const bad = [];
+  for (const [plugin, script] of ENTRY_SCRIPTS) {
+    const src = readFileSync(join(REPO, "plugins", plugin, "hooks", script), "utf-8");
+    if (!/catch \(err\) \{\s*emitFailOpen\(err\)/.test(src)) bad.push(`${plugin}/${script}`);
+  }
+  assert(bad.length === 0, `这些入口的顶层 catch 没走 emitFailOpen：${bad.join(", ")}`);
+  return `${ENTRY_SCRIPTS.length} 个入口已接 emitFailOpen`;
+});
+
+check("skill-forge / 同 session 第二次 → 节流放行", () => {
+  const root = makeProject("sf-throttle", {});
+  const payload = {
+    hook_event_name: "Stop",
+    session_id: `th-${RUN_ID}`,
+    cwd: root,
+    last_assistant_message: NUDGE_MSG,
+  };
+  const first = runHook("skill-forge", "stop-skill-nudge.mjs", payload, root);
+  assert(parseOut(first.stdout)?.decision === "block", "第一次应推 block");
+  const second = runHook("skill-forge", "stop-skill-nudge.mjs", payload, root);
+  assert(second.stdout.trim() === "", `第二次应被节流放行，实际：${second.stdout.slice(0, 200)}`);
+  return "每 session 只推一次";
+});
+
+// ---------------------------------------------------------------------------
+// 注入体积上限：宿主的 stdout 上限是 64 KiB，溢出即杀进程
+// ---------------------------------------------------------------------------
+
+check("project-guardrails / context 超长 → 截断且仍远低于 64 KiB", () => {
+  const big = "本项目约定：".repeat(9000); // ~54k 字符
+  const root = makeProject("pg-bigcontext", {
+    ".agents/guardrails.json": JSON.stringify({
+      version: 1,
+      context: [big, "第二条短约定", big],
+      rules: [],
+    }),
+  });
+  const r = runHook("project-guardrails", "session-rules.mjs", {
+    hook_event_name: "SessionStart",
+    session_id: "bc1",
+    cwd: root,
+    source: "startup",
+  }, root);
+  const out = parseOut(r.stdout);
+  assert(out, `stdout 应是 JSON，实际：${r.stdout.slice(0, 200)}`);
+  const ctx = out.hookSpecificOutput?.additionalContext ?? "";
+  const bytes = Buffer.byteLength(r.stdout, "utf-8");
+  assert(bytes < 64 * 1024, `stdout 必须低于 64 KiB，实际 ${(bytes / 1024).toFixed(1)} KiB`);
+  // 关键：超长单条要**截断保留开头**，不能整条丢掉变成空块
+  assert(ctx.includes("本项目约定："), "超长的那条约定必须截断保留，而不是整条丢掉");
+  assert(ctx.includes("…"), "截断处应有省略号");
+  assert(ctx.includes("已显示"), `截断时应说明显示了几条，实际：${ctx.slice(-200)}`);
+  assert(ctx.includes("共 3 条"), "应说明总条数");
+  return `stdout ${(bytes / 1024).toFixed(1)} KiB（截断生效）`;
 });
 
 // ---------------------------------------------------------------------------

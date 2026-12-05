@@ -1,15 +1,19 @@
-<#
+﻿<#
 .SYNOPSIS
   把源码仓里的插件包装到 MiniMax Code 的本地插件目录。
 
 .DESCRIPTION
   1. 先跑 scripts/validate.mjs —— 静态校验不过就不装。
   2. 逐个复制 plugins/<name>/ 到 <DataDir>/plugins/<name>/。
-  3. 把 SKILL.md 里的 __MINIMAX_PLUGIN_ROOT__ 占位符替换成安装后的**绝对路径**
-     （部署配置属于安装步骤，源码仓里保留占位符，路径只有一份真源）。
-  4. 复制后再跑一次校验，确认装出来的包本身是合法的。
+  3. 检查包里没有 `__MINIMAX_PLUGIN_ROOT__` 路径占位符 —— 插件根由钩子在运行时注入
+     （部署路径只有运行时那一份真源，源码仓里不许写死）。
+  4. 对**装出来的包**再跑一次校验（`--root <DataDir>/plugins --dir <name>`）。
 
   插件被 MiniMax Code 自动扫描识别；新会话才会加载新的 hook 配置。
+
+  ⚠️ 本文件必须存为 **UTF-8 with BOM**。Windows PowerShell 5.1 会把无 BOM 的 UTF-8
+     按系统 ANSI 代码页（本机为 936/GBK）解码，中文注释被读成乱码后会提前闭合引号，
+     报「字符串缺少终止符」「意外的标记 '}'」之类的语法错误。改这个文件时别把 BOM 弄丢。
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\install.ps1
@@ -95,21 +99,28 @@ foreach ($dir in Get-ChildItem -LiteralPath $pluginsSrc -Directory | Sort-Object
     Write-Warn2 "目标里有源码已没有的残留文件（未删除，请人工确认）：$($stale -join ', ')"
   }
 
-  # 注入插件绝对路径占位符
+  # 占位符检查：插件根应由钩子在运行时注入，包里不许出现写死的占位符。
   # 历史：memory-loop 的技能曾用 __MINIMAX_PLUGIN_ROOT__ 占位符，指向本插件的绝对路径。
   # 现在改成**运行时由钩子注入**（SessionStart 的 [memory-loop] 块会给出插件根），
   # 所以安装后的包与源码仓逐字节一致 —— 没有第二份真源，也不会有路径漂移。
-  $replaced = 0
-  Get-ChildItem -LiteralPath $target -Recurse -File -Include *.md,*.mjs,*.json | ForEach-Object {
-    $text = [System.IO.File]::ReadAllText($_.FullName)
-    if ($text.Contains('__MINIMAX_PLUGIN_ROOT__')) {
-      throw "文件里还有路径占位符：$($_.FullName) —— 插件根应改为运行时注入，不要在文件里写死路径。"
+  #
+  # ⚠️ 不能用 `Get-ChildItem -LiteralPath ... -Include *.md,*.mjs,*.json`：`-Include` 与
+  # `-LiteralPath` 组合时过滤被忽略（实测会把 .txt / .png 一并返回），于是 1.6 MB 的图标
+  # 也会被当文本读一遍。这里改成先取全部文件再按扩展名筛。
+  $withPlaceholder = @()
+  Get-ChildItem -LiteralPath $target -Recurse -File |
+    Where-Object { $_.Extension -in '.md', '.mjs', '.json' } |
+    ForEach-Object {
+      $text = [System.IO.File]::ReadAllText($_.FullName)
+      if ($text.Contains('__MINIMAX_PLUGIN_ROOT__')) { $withPlaceholder += $_.FullName }
     }
+  if ($withPlaceholder.Count -gt 0) {
+    throw "文件里还有路径占位符：$($withPlaceholder -join ', ') —— 插件根应改为运行时注入，不要在文件里写死路径。"
   }
-  if ($replaced -gt 0) { Write-Ok "已注入绝对路径（$replaced 个文件）" }
 
-  # 校验装出来的包
-  & node (Join-Path $PSScriptRoot 'validate.mjs') --dir $name | Out-Null
+  # 校验**装出来的包**（不是源码包）：必须带 --root，否则 validate.mjs 默认扫的是源码仓的 plugins/，
+  # 这一步就变成了「再校验一次源码」，安装目标被写坏也发现不了。
+  & node (Join-Path $PSScriptRoot 'validate.mjs') --root $pluginsDst --dir $name | Out-Null
   if ($LASTEXITCODE -ne 0) {
     throw "安装后的包校验失败：$name"
   }

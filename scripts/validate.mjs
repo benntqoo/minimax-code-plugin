@@ -11,7 +11,9 @@
 //   7. 包体上限：≤2048 条目 / ≤1024 文件 / 单文件 ≤16 MiB / 总计 ≤64 MiB
 //   8. 所有 .mjs 语法可解析（node --check）
 //
-// 用法：node scripts/validate.mjs [--dir <插件目录>]
+// 用法：node scripts/validate.mjs [--root <含插件包的目录>] [--dir <插件名>]
+//   --root  插件包所在目录，默认是源码仓的 plugins/；装完之后指向 <DataDir>/plugins 校验安装态
+//   --dir   只校验这一个插件包（按**目录名**筛，不是路径）
 // 退出码 0 = 全部通过；1 = 有错。
 
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";

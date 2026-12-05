@@ -23,8 +23,20 @@
 - 命令入口：斜杠命令（`/skill-forge` 等）→ Skill（MiniMax 插件无 command 能力）
 - 路径：`.zcode/skills` → `.minimax/skills`；`.zcode/guardrails.json` → `.minimax/guardrails.json`
 - 项目根标记：`.zcode` → `.minimax`
-- memory-loop：**上游候选生产者为「消费者」的两段式合并成一段** —— MiniMax 没有
-  `~/.zcode/hooks/memory-candidates.jsonl` 这个上游，改为 Stop 钩子直接自产候选
+- memory-loop：**不做自动抓取** —— 候选由 agent 收尾时用 `memory-add` 技能自己写（一条事实一个文件，
+  落在 `<repo>/.agents/memory/inbox/`），`memory-loop` 技能按需蒸馏，钩子只剩 `SessionStart` 注入。
+  这与上游 1.1.0（提交 `b74ab1d`）同语义；上游的两个斜杠命令在 MiniMax 侧换成两个技能。
+  `inbox/`、`candidates.jsonl`、`state.json` 不入库（根 `.gitignore`）。
 - 遥测落点：`~/.zcode/hooks/plugin-telemetry.jsonl` → `${PLUGIN_DATA}/telemetry.jsonl`
 
 上游与本移植均以 MIT 许可分发。
+
+## 上游基线与已同步内容
+
+| 项 | 值 |
+|---|---|
+| 移植基线 | `zcode-plugin@2e32ca5`（2026-11-28） |
+| 已同步到 | 上游 `64293b1`（2026-12-05）区间内与这三个插件有关的全部行为修复 |
+| 未同步 | `scripts/skill-budget.mjs`（清单用量估算，常量绑 ZCode 宿主）；上游的 `tests/` 与 `test/entrypoints.test.sh`（断言已按需移植进 `scripts/test-hooks.mjs`） |
+
+下一次比对漂移：`git -C <zcode-plugin> log --format='%h %ad %s' --date=short 2e32ca5..HEAD -- plugins/memory-loop plugins/project-guardrails plugins/skill-forge`

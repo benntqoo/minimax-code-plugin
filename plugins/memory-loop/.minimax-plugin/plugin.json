@@ -2,20 +2,22 @@
   "schemaVersion": 1,
   "name": "memory-loop",
   "displayName": "Memory Loop（记忆闭环）",
-  "version": "1.0.0",
-  "description": "闭合记忆回路：Stop 钩子自产记忆候选并按项目落盘，蒸馏技能整理成 MEMORY.md，会话开始时自动注入。含 memory-loop 技能与两个钩子。",
+  "version": "1.1.0",
+  "description": "闭合记忆回路：agent 收尾时用 memory-add 技能把值得长期保留的事实写进候选收件箱，memory-loop 技能按需蒸馏成 MEMORY.md，会话开始时自动注入。含两个技能与一个 SessionStart 钩子。",
   "author": "Jrtou",
   "icon": "icon.png",
   "darkIcon": "icon-dark.png",
   "category": "Productivity",
   "exampleQueries": [
-    "把这次会话的记忆候选蒸馏进 MEMORY.md",
+    "把这条值得长期保留的事实写进记忆候选",
+    "把记忆收件箱里的候选蒸馏进 MEMORY.md",
     "这个项目的长期记忆现在有哪些条目",
-    "看看还有多少条记忆候选没蒸馏"
+    "看看还有多少条事实候选没蒸馏"
   ],
   "apps": [],
   "mcpServers": [],
   "skills": [
+    "skills/memory-add/SKILL.md",
     "skills/memory-loop/SKILL.md"
   ],
   "agents": [],

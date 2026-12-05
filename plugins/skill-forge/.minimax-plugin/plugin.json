@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "skill-forge",
   "displayName": "Skill Forge（技能沉淀）",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "多步任务后自动把可复用做法沉淀成项目级 skill，并在使用中顺手修正已有 skill。含 skill-forge / skill-audit 两个技能，以及 Stop 兜底提醒与压缩后重注入两个钩子。",
   "author": "Jrtou",
   "icon": "icon.png",
