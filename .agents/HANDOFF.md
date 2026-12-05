@@ -17,7 +17,6 @@
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。 |
 | ⏳ | 钩子运行时行为的完整实测 | 11 个事件里已在宿主验过 `SessionStart`（memory-loop 记忆注入、project-guardrails `[entrypoints]` 账本索引）、`PreToolUse`（deny）、`Stop`（skill-forge block + 一次性节流），其余待实测；`session-rules.mjs` 这条 SessionStart 仍未验过。 |
 | 🟡 | 判定 `mcpServers: []` 是否清空 MCP 服务器列表 | **未判定**，不得写成「已屏蔽 / 已清空服务器」（口径更正见第5段）。触发线＝用户批准把 `codegraph` 置回 `enabled=true`（注册项与 stdio 参数仍在，未删），并开一个父会话 `tool_search` 能看到 `mcp__codegraph__codegraph_explore` 的新会话，再派 `zz-probe` / `zz-nomcp-probe` 各做三次枚举、用 `session_messages` 核真实返回。 |
-| 🟡 | 清理临时探针包 `plugins/zz-probe` | 2026-12-06 为验证「插件 subagent 能不能派发」建的临时包，**未提交**。测完要人工清四处：Settings → Plugins → Local 先停用 → 删本仓 `plugins/zz-probe/` → 删 `<DataDir>/plugins/zz-probe/` → 清 `<DataDir>/v2/plugin-data/hooks/zz-probe/`。`install.ps1` 是非破坏性覆盖，不会自己删；留着它每次安装都会重装、两套校验也会一直把它算进清单。 |
 
 ## 2026-12-06（第5段）codegraph 索引已建并实测，临时 MCP 服务器已停用 — 未提交
 
@@ -50,6 +49,16 @@
 它**是否清空 MCP 服务器列表，至今未能判定** —— 不得写成「已屏蔽 / 已清空服务器」。
 codegraph 那一轮为什么没判定成、重跑要满足什么条件，见第4段第三轮补测末尾；
 前置动作是把 `codegraph` 置回 `enabled=true`（需用户批准）。
+
+### 补记1：本段两处「未提交」标记已过期
+
+段头后缀「— 未提交」与正文「未提交：`.gitignore` 与本段均未提交；`plugins/zz-probe/` 仍未跟踪（见活表）」
+是写下时点的状态，现已不成立，**旧段原文不改**，以本补记为准：
+
+- 本段与 `.gitignore` 已随 `ed3096b` 提交，并已推送到 `origin/master`。
+- `plugins/zz-probe/` 已删除，四处清理全部完成（本仓源码 / Settings 卸载 / `<DataDir>/plugins/zz-probe/` /
+  `<DataDir>/v2/plugin-data/hooks/zz-probe/` 遥测目录）；对应活表行已按投影规则结账（冷层追加 + 活表删除）。
+- 删包后两套校验回到三包口径：`node scripts/validate.mjs` 三包通过、`node scripts/contract-check.mjs` 372 项 0 不符。
 
 ## 2026-12-06（第3段）闸 3 收紧与自绘图标已提交 — aa1f33a
 
