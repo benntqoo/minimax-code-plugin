@@ -31,6 +31,7 @@ minimax-code-plugin\
 │   ├── contract-check.mjs      宿主契约核对（对照运行时内置的权威参考逐条查）
 │   ├── test-hooks.mjs          钩子直调用例（21 项断言）
 │   └── install.ps1             校验 → 复制到数据目录 → 检查无写死路径 → 复校
+├── .minimax/skills/            项目级 skill（本项目专属做法，随仓入库）
 ├── NOTICE.md                   上游归属与移植改动清单
 └── LICENSE                     MIT
 ```
