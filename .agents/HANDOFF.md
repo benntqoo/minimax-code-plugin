@@ -15,8 +15,8 @@
 |---|---|---|
 | 🔴 | 宿主实测 skill-forge 的 Stop 钩子 | 新会话里做一个 5+ 步的多步任务，看收尾有没有「该沉淀成技能了」的提醒；同一 session 只推一次（节流）。直调测试覆盖过，**尚未经过宿主**。 |
 | 🔴 | 宿主实测 project-guardrails 的 PreToolUse deny | 在 `.agents/guardrails.json` 配一条禁 `npm install` 的规则，再执行 `bash`，应被拦下并给出理由。 |
-| 🔴 | 宿主实测 project-guardrails 的 SessionStart 注入 | 新会话开场应出现 `[guardrails]`（项目约定，需配置文件里有 `context[]`）与 `[entrypoints]`（账本索引，本文件就是载体）。 |
-| 🟡 | 重装后核对已装态契约 | `node scripts\contract-check.mjs "<DataDir>\plugins"` 应 0 项不符。重装前是 1 项：memory-loop 清单的 `exampleQueries` 有 4 条、契约上限 3 条。 |
+| 🔴 | 宿主实测 project-guardrails 的 SessionStart 注入 | 新会话开场应出现 `[entrypoints]` 账本索引（本文件就是载体）——**收到即说明 pg 的 SessionStart 在宿主里生效**。`[guardrails]` 不会出现：本仓没有 `.agents/guardrails.json` 的 `context[]`，这是预期不是故障。 |
+| 🟡 | ~~重装后核对已装态契约~~ | ~~2026-12-06 已验证：`node scripts\contract-check.mjs "<DataDir>\plugins"` 372 项 0 项不符（重装前的 exampleQueries 4 条已修成 3 条）~~ |
 | 🟡 | 扫其它仓库的 guardrails.json 有无跨字段写法 | A 组改成**逐字段匹配**后，把两个字段拼起来匹配的正则会**静默失效** —— 其它仓库若有这种写法，规则会突然不生效。 |
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。 |
 | ⏳ | 钩子运行时行为的完整实测 | 契约核对只管包体与清单，不管运行时行为；11 个事件里目前只有 `SessionStart`（memory-loop）在宿主里验过。 |
