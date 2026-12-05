@@ -10,6 +10,12 @@
 //                                                   matcher 语义、环境变量、输出形状、边界
 // 换宿主版本后请对照上面两份重新核对一次常量。
 //
+// 覆盖范围：清单字段与必填项、事件表、handler 字段白名单、timeout 区间、matcher 语义、
+// 包体与路径限制、handler 总数。
+// **不覆盖**（需要运行时实测或另写检查）：共享事件预算（普通事件 15 秒、SessionEnd 合计 3 秒、
+// 最多 8 个命令并发）、stdout/stderr 64 KiB 与注入文本 65536 字符与 stdin 1 MiB 的边界、
+// 各事件允许的输出形状、以及宿主是否真的提供 node 可执行文件。
+//
 // 用法：
 //   node scripts/contract-check.mjs                      # 核对本仓 plugins/
 //   node scripts/contract-check.mjs "<DataDir>\plugins"   # 核对已安装的包
@@ -36,7 +42,7 @@ const EVENTS = {
   PermissionRequest: { matcherTarget: "tool_name" },
   PostToolUse: { matcherTarget: "tool_name" },
   SubagentStart: { matcherTarget: "agent_type" },
-  SubagentStop: { matcherTarget: "agent_name" },
+  SubagentStop: { matcherTarget: "agent_type" },
   Stop: { matcherTarget: null },
   PreCompact: { matcherTarget: "trigger", values: ["manual", "auto"] },
   PostCompact: { matcherTarget: "trigger", values: ["manual", "auto"] },

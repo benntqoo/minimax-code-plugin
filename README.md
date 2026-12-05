@@ -61,7 +61,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 
 ```powershell
 node scripts\validate.mjs        # 静态校验：清单/JSON/图标/包体上限/脚本语法
-node scripts\contract-check.mjs   # 宿主契约核对：把官方契约条款抄成可执行检查（372 项）
+node scripts\contract-check.mjs   # 宿主契约核对：把官方契约条款抄成可执行检查
 node scripts\test-hooks.mjs      # 钩子直调：21 项断言，不需要装插件、不需要开新会话
 ```
 
