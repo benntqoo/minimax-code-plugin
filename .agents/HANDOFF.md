@@ -16,6 +16,40 @@
 | 🟡 | `entrypoints.mjs:17` 注释里的 `v1.1.1` | 该注释指上游 ZCode 的版本；本包刚升到 1.1.1 后数字巧合，读者会误判成同一回事。改注释（写成「上游 v1.1.1」）还是保持现状，待裁定。 |
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。 |
 | ⏳ | 钩子运行时行为的完整实测 | 11 个事件里已在宿主验过 `SessionStart`（memory-loop 记忆注入、project-guardrails `[entrypoints]` 账本索引）、`PreToolUse`（deny）、`Stop`（skill-forge block + 一次性节流），其余待实测；`session-rules.mjs` 这条 SessionStart 仍未验过。 |
+| 🟡 | 判定 `mcpServers: []` 是否清空 MCP 服务器列表 | **未判定**，不得写成「已屏蔽 / 已清空服务器」（口径更正见第5段）。触发线＝用户批准把 `codegraph` 置回 `enabled=true`（注册项与 stdio 参数仍在，未删），并开一个父会话 `tool_search` 能看到 `mcp__codegraph__codegraph_explore` 的新会话，再派 `zz-probe` / `zz-nomcp-probe` 各做三次枚举、用 `session_messages` 核真实返回。 |
+| 🟡 | 清理临时探针包 `plugins/zz-probe` | 2026-12-06 为验证「插件 subagent 能不能派发」建的临时包，**未提交**。测完要人工清四处：Settings → Plugins → Local 先停用 → 删本仓 `plugins/zz-probe/` → 删 `<DataDir>/plugins/zz-probe/` → 清 `<DataDir>/v2/plugin-data/hooks/zz-probe/`。`install.ps1` 是非破坏性覆盖，不会自己删；留着它每次安装都会重装、两套校验也会一直把它算进清单。 |
+
+## 2026-12-06（第5段）codegraph 索引已建并实测，临时 MCP 服务器已停用 — 未提交
+
+- 触发：用户要「测 codegraph」。首查发现 MCP 工具可用，但本仓没有 `.codegraph/`，检索直接被拒。
+- 口径更正：上一段记的「用户拍板先不建索引」本轮已推翻 —— 用户改选**建索引 + 补 `.gitignore`**。
+- 建索引：`codegraph init -y <本仓绝对路径>`（不 `cd`）。`.codegraph/` 已加进 `.gitignore`，
+  `git check-ignore -v .codegraph` 命中，`git status` 不再出现该目录。统计以 `codegraph status` 实查为准。
+- 实测检索：`codegraph_explore` 两次查询都返回 `scripts/validate.mjs` 与三个插件 `hooks/lib/io.mjs` 的
+  **逐字节原文**（与 `Read` 抽样比对一致），并附调用关系（blast radius）。
+- **索引只收 JavaScript**：`codegraph files` 列出的全是 `.mjs`，`scripts/install.ps1` 不在图里 ——
+  问安装流程 / PowerShell 侧必须回到 `Read` / `Grep`，codegraph 查不到。
+- 停用临时 MCP 服务器：`mcp_server_update` 置 `enabled=false`，`mcp_server_get` 读回确认；配置与 stdio 参数保留未删。
+  活表对应行按投影规则移出、记入冷层。
+- 未提交：`.gitignore` 与本段均未提交；`plugins/zz-probe/` 仍未跟踪（见活表）。
+
+### 口径更正：`mcpServers: []` 是否清空 MCP 服务器 —— **未能判定**，不是「已屏蔽」
+
+第4段第三轮补测里有三条前提已过期或推不出结论，**旧段原文不改**，以本小节为准：
+
+- 「本机 profile 的 MCP 服务器列表本来就是空的（`mcp_server_list` → `servers: []`）」是 v0.3.1 时点的状态，**已过期**：
+  本轮 `mcp_server_get` 读回 `codegraph`（stdio / `node …\npm-shim.js serve --mcp`，`enabled=false`），
+  profile 现在有 1 个服务器，只是停用。
+- 「不是 `mcpServers: []` 造成的」只对**内置按需命名空间**（`session.manage` / `sidebar` / `browser` / `space`）
+  成立 —— 它们不是 MCP 服务器。对 **`mcp` 命名空间推不出这个结论**：当时 profile 零服务器，探针与两个对照
+  都只能报 `total=0`，「被 `mcpServers: []` 清空」与「本来就没有」分不开。
+- 「只读角色封不死 MCP 的缺口在本机基本落空」依赖「profile 零服务器」这个时点环境，**不是宿主性质**；
+  profile 有 ready 服务器时是否仍落空，未验。
+
+**结论口径**：`mcpServers: []` 目前只验到「去不掉宿主恒定追加的 `tool_search` / `mcp_invoke` 两个**工具**」。
+它**是否清空 MCP 服务器列表，至今未能判定** —— 不得写成「已屏蔽 / 已清空服务器」。
+codegraph 那一轮为什么没判定成、重跑要满足什么条件，见第4段第三轮补测末尾；
+前置动作是把 `codegraph` 置回 `enabled=true`（需用户批准）。
 
 ## 2026-12-06（第3段）闸 3 收紧与自绘图标已提交 — aa1f33a
 
@@ -113,3 +147,108 @@
   （`node scripts/test-hooks.mjs` / `validate.mjs` / `contract-check.mjs`，2026-12-06）。
   另用旧探针复验：同一份收尾消息从 `already_writing_skill` 变成 `no_signal` —— 闸 3 不再因「提到」而抑制。
 - **未做**：未提交、未重装、宿主未复测（见活表）。
+
+## 2026-12-06（第4段）插件 subagent 能力实测通过 — 探针包 zz-probe
+
+宿主 3.1.24。临时包 `plugins/zz-probe`（两个 subagent + `SubagentStart`/`SubagentStop` 遥测钩子，**未提交**），
+用户跑 `install.ps1` 并开新会话后，由本会话用 `task` 派发四轮实测。
+
+### 验到的
+
+- **可派发**：`task` + `agent_name: "<plugin>:<agent>"` 正常完成，无 `Agent type not found`。
+- **工具白名单生效**：`tools: [read]` 实际拿到 `read, tool_search, mcp_invoke` —— 宿主**恒定追加**后两个，
+  且拿不到 `task`（不能再派子 agent）。`tools` 不限制 MCP 工具（契约本就如此）。
+- **`skill` 工具与跨插件预载可用**：`tools: [read, skill]` + `skills: ["mattpocock-skills:tdd"]` →
+  自报 `preloaded=mattpocock-skills:tdd`、`tdd=yes`。
+- **项目根 `AGENTS.md` 会注入子会话上下文**（临时 marker 文件验证，验完已删）→ 不需要 `injectAgentsMd` 等价字段。
+- **`${PLUGIN_ROOT}` 在 subagent 提示词里被替换**成已装目录 `<DataDir>/plugins/zz-probe`；
+  而**钩子进程**拿到的是 `v2/plugin-hook-cache/sha256-tree-v1-…` 那份树路径 —— 两者不是同一个根。
+- **`SubagentStart` / `SubagentStop` 都触发**：`agent_type` = `zz-probe:zz-probe`（插件）/ `verifier`（内置裸名），
+  反向对照成立 → 可用 `matcher: "<plugin>:<agent>"` 精确命中。
+  `Start` 载荷键：`agent_id / agent_type / cwd / hook_event_name / model / permission_mode / session_id / transcript_path / turn_id`；
+  `Stop` 多出 `agent_transcript_path / last_assistant_message / stop_hook_active`。
+- 子会话 `cwd` = 父工作区；子会话元数据 `agentName=worker`、`frameworkType=pi-agent`。
+
+### 与契约不符的一条（重要）
+
+- **派生子会话不继承父会话模型**：父会话 `MiniMax-M4`，但插件 subagent 与内置 `verifier` 的子会话
+  在省略 `model` 时都是 `minimax/MiniMax-M3.1-Flash`（variant `thinking`，`session_get` 元数据验证）。
+  `local-plugin-agents.md` 写的是「省略 `model` 则继承父会话模型」—— 本机不是这样。
+  派发时显式传 `model: "minimax/MiniMax-M4"` 可覆盖并生效。
+
+### 第二轮（v0.2.0，2026-12-06）：frontmatter 的 `model` 与 `disallowedTools`
+
+包升到 0.2.0（4 个 subagent），用户重装并开新会话后派发；`Settings → Plugins → Local` 无扫描诊断
+（钉 `model` 没有导致整包被拒）。
+
+- **`model` 被尊重**：frontmatter 写 `model: minimax/MiniMax-M4` 的 `zz-model-probe`，
+  子会话 `effective_model` = `minimax/MiniMax-M4`（`session_get` 元数据验证，探针自报同样是 M4）。
+  同批未写 `model` 的 `zz-deny-probe` 仍是 `minimax/MiniMax-M3.1-Flash` —— 与第一轮一致。
+  → **评审类角色可以钉模型**；上游「分发源不钉模型」的规矩在本机要改。
+- **`disallowedTools` 是空操作**（在显式写了 `tools` 的情况下）：`tools: [read]` +
+  `disallowedTools: [mcp_invoke, tool_search]` 仍自报 `tools=read, tool_search, mcp_invoke`、
+  `mcpinvoke=yes`、`toolsearch=yes`。契约写的是「从**继承**集合里移除」，显式 `tools` 时不生效。
+  → 只读角色目前**封不死 MCP**；`tools` 只挡原生写工具。
+- `effort` 仍未测（探针自报 `effort=unknown`；两个子会话元数据都是 `thinking.effort=default`）。
+- 派发层**没有**传 `model`（这一轮验的就是定义文件那一行）。
+
+### 第三轮（v0.3.0，2026-12-06）：`mcpServers: []`、继承模式黑名单、`effort`
+
+包升到 0.3.0（8 个 subagent），用户重装并开新会话后派发四个探针；无扫描诊断。
+
+- **`mcpServers: []` 去不掉宿主追加的两个工具**：`tools: [read]` + `mcpServers: []` 仍自报
+  `tools=read, tool_search, mcp_invoke`、`mcpinvoke=yes`、`toolsearch=yes`。
+  「服务器本身是否被清空」这次**没能判定** —— 探针被禁止调用 `tool_search`，而它的工具表里本来就没有 `mcp__*` 条目。
+- **继承模式（不写 `tools`）+ `disallowedTools` 对原生工具有效、对那两个宿主工具无效**：
+  `disallowedTools: [bash, write, edit, mcp_invoke, tool_search]` → `bash/write/edit` 全 `no`，
+  但 `mcpinvoke=yes`、`toolsearch=yes`。
+- **继承模式会把 `task` 给子 agent**（自报 `task=yes`）—— 与契约「插件 subagent 不能再派」冲突。
+  继承集合实测为：`read, grep, glob, skill, self_reminder, request_feature_enable, web_fetch, web_search,
+  task_query, task_output, task_stop, tool_search, mcp_invoke, website_deploy`。
+  → **正式定义必须显式写 `tools` 白名单**（白名单模式下第一轮实测没有 `task`），不要用继承模式。
+- **`effort` 与 `model` 同写时被尊重**：`model: minimax/MiniMax-M4` + `effort: high` 的子会话
+  元数据 `thinking.effort=high`（探针自报 `unknown`，只能靠元数据）。
+- **`effort` 不写 `model` 时被忽略**：只写 `effort: high` 的子会话是 `MiniMax-M3.1-Flash` + `thinking.effort=default`
+  —— 契约「`effort` 只随 `model` 生效」成立。
+- 合法档位（本机模型目录 + 官方文档）：`low / medium / high / xhigh / max`（M3 是 toggle）。
+- **结论：只读角色在定义层封不死 MCP**。能做到的是「没有原生写工具（`write`/`edit`/`bash`）」
+  + 提示词约束 + 继承父会话权限模式与工具审批；`tool_search` / `mcp_invoke` 两条路都去不掉。
+
+### 第三轮补测（v0.3.1，2026-12-06）：放开 `tool_search` 后发现子会话的按需工具目录是空的
+
+v0.3.1 把 `zz-nomcp-probe` 的 `tools` 改成 `[read, tool_search]`（`mcpServers: []` 不变），
+让它做两次只读枚举。结论与两个对照一起看：
+
+- **`mcpServers: []` 是否清空服务器列表：仍无法判定。** 本机 profile 的 MCP 服务器列表本来就是空的
+  （`mcp_server_list` → `servers: []`），父会话 `tool_search(namespace:"mcp")` 也只有 5 个内置
+  `mcp` 命名空间工具（`mcp_server_*`，需 `mcp-manage` 技能）+ `mcp_browser`，零个 `mcp__<服务器>__*`。
+- **子会话（task 子会话）的 `tool_search` 目录是空的**：四次查询 `namespace:"session.manage"`、
+  `namespace:"sidebar"`、`query:"browser"`、`query:"space"` 全部返回
+  `{"hits":[],"total":0,"returned":0}`；父会话同样查询都有命中。
+  已用 `session_messages`（`include_tool_outputs`）核过真实工具调用记录，**不是探针自报错**。
+- **不是 `mcpServers: []` 造成的，也不是缺 `skill` 工具造成的**：不写 `mcpServers` 的 `zz-probe`、
+  带 `skill` 的 `zz-skill-probe` 两个对照，报的同样是 `mcp` 命名空间 `total=0`。
+- 工具本身仍在子会话工具表里（`tool_search` / `mcp_invoke` 都在），只是**目录里没有可发现的东西**。
+  推测这些内置按需工具是根会话/桌面会话作用域（`mcp_browser` 自述 SESSION-SCOPED），子会话不继承 —— **推测，未证**。
+- **实际影响**：只读角色「封不死 MCP」的缺口在本机**基本落空** —— `mcp_invoke` 在子会话里没有可调用的目标。
+  仍未验：插件自带的 MCP 工具在子会话是否可见；profile 有真实 ready 服务器时子会话能否看到。
+  2026-12-06 补：codegraph MCP 注册后试过一轮 —— 本会话（注册前启动）父会话自己就看不到它，
+  派出的 `zz-probe` / `zz-nomcp-probe` 两个子会话三次枚举（`namespace:"mcp"`、`namespace:"mcp__codegraph"`、
+  `query:"codegraph"`）也全是 `hits:[] total:0`（已用 `session_messages` 核过真实返回），
+  因此**分不清「子会话不继承 profile 服务器」和「本会话没加载」**；随后该服务器已被另一会话停用（`enabled=false`）。
+  要判定必须在「父会话 `tool_search` 能看到 `mcp__codegraph__codegraph_explore`」的会话里重跑对照。
+
+### 还没验的（要重装 + 开新会话）
+
+- **模型不可用时是否真报 `MODEL_SELECTION_INVALID`、是否不回退父模型**仍未测（钉 `model` 已验有效）。
+- `mcpServers: []` 是否清空了 MCP 服务器本身 —— **本机无法判定**（profile 零服务器 + 子会话按需目录为空，见第三轮补测）。
+  要判定必须先让 profile 里有一个 ready 的 MCP 服务器。
+- 插件自带的 MCP 工具（Plugin tools）在子会话是否可见；profile 有真实 ready 服务器时子会话能否看到。
+- 主 agent 会不会**自发**派插件 subagent（三轮十次全是我显式点名；上游 ZCode 实测是 0 次自发）。
+
+### 顺带
+
+- `validate.mjs` 与 `contract-check.mjs` **都不校验 subagent frontmatter**（只查清单引用的文件存在），
+  探针的 frontmatter 是按 `local-plugin-agents.md` 手工逐条核的。
+- 探针钩子直调时踩到：PowerShell 5.1 管道喂 node stdin 会带 U+FEFF BOM，解析前必须剥（已记入记忆候选）。
+

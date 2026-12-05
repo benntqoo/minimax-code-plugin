@@ -18,3 +18,6 @@ Thumbs.db
 .agents/memory/inbox/
 .agents/memory/candidates.jsonl
 .agents/memory/state.json
+
+# codegraph 本地索引（codegraph init 生成，不进公开仓）
+.codegraph/

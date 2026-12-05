@@ -12,3 +12,4 @@
 | 2026-12-06 | 宿主复测 skill-forge 闸 3 收紧（提到技能路径但未写入） | 重装后派新会话跑只读核对：第 1 轮遥测 `pass reason=no_signal`（不再记 `already_writing_skill`，直调诊断逐处确认技能路径 ±60 字符窗口内无写入动词）；第 2 轮 `outcome=block` → `pass reason=stop_hook_active`（无连跑），`nudge-state.json` 记该 session 1 次，agent 选 B「本轮无需沉淀」未写文件 | aa1f33a |
 | 2026-12-06 | 图标换自绘 + 三包升 1.1.1 后重装 | 6 张自绘 512×512 PNG 已入库、三个清单 `version` 1.1.0 → 1.1.1；`node scripts/validate.mjs` 与 `node scripts/contract-check.mjs` 全绿；已装副本与源码逐文件 SHA256 一致（0 不符 / 0 缺失 / 0 残留） | aa1f33a |
 | 2026-12-06 | 扫其它仓库的 guardrails.json 有无跨字段正则 | `D:\Code` + `D:\文档` 递归 `-Force` 搜索：真实配置只有本仓 1 份（单条规则、只匹配 `command` 单字段、无锚点、无 JSON 结构），其余全是 `.tmp/hooktests` 夹具与上游 `.workbuddy/tmp` 夹具；上游 `zcode-plugin` 的 `guard.mjs` 本身已是逐字段匹配 | 待提交 |
+| 2026-12-06 | 停用临时注册的 `codegraph` MCP 服务器（配置保留，未删除） | `mcp_server_update` 置 `enabled=false` 后 `mcp_server_get` 读回确认；注册项与 stdio 参数原样保留，可随时再启用 | 未提交 |
