@@ -5,4 +5,4 @@
 
 | 完成日期 | 事项 | 证据 | 提交号 |
 |---|---|---|---|
-| 2026-12-06 | 宿主实测 project-guardrails 的 PreToolUse deny | 真实 bash 调用被拦且报错带 `[guardrails]` 前缀；钩子遥测记 `outcome=deny`；`node scripts/test-hooks.mjs`（2026-12-06）全绿 | — |
+| 2026-12-06 | 宿主实测 project-guardrails 的 PreToolUse deny | 真实 bash 调用被拦且报错带 `[guardrails]` 前缀；钩子遥测记 `outcome=deny`；`node scripts/test-hooks.mjs`（2026-12-06）全绿 | a379436 |
