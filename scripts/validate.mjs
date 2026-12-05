@@ -346,8 +346,11 @@ function checkPlugin(dir) {
   if (!CATEGORIES.has(manifest.category)) fail(where, `category 不在白名单：${manifest.category}`);
   if (!Array.isArray(manifest.exampleQueries) || manifest.exampleQueries.length === 0) fail(where, "exampleQueries 必须是非空数组");
   else {
+    // 契约上限 0–3 条（本地插件 V1 契约与官方上架指南同款）：写多了宿主/上架校验会拒。
+    if (manifest.exampleQueries.length > 3) fail(where, `exampleQueries 最多 3 条，实际 ${manifest.exampleQueries.length} 条`);
     manifest.exampleQueries.forEach((q, i) => {
       if (typeof q !== "string" || !q.trim()) fail(where, `exampleQueries[${i}] 必须是非空字符串`);
+      else if (q.length > 4096) fail(where, `exampleQueries[${i}] 超过 4096 字符`);
     });
   }
   for (const key of ["apps", "mcpServers", "skills", "agents", "hooks"]) {

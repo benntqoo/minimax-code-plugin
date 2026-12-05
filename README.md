@@ -28,7 +28,8 @@ minimax-code-plugin\
 │   └── project-guardrails/
 ├── scripts/
 │   ├── validate.mjs            静态校验（清单/JSON/图标/包体/脚本语法）
-│   ├── test-hooks.mjs          钩子直调用例（13 项断言）
+│   ├── contract-check.mjs      宿主契约核对（对照运行时内置的权威参考逐条查）
+│   ├── test-hooks.mjs          钩子直调用例（21 项断言）
 │   └── install.ps1             校验 → 复制到数据目录 → 检查无写死路径 → 复校
 ├── NOTICE.md                   上游归属与移植改动清单
 └── LICENSE                     MIT
@@ -59,9 +60,16 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ## 验证
 
 ```powershell
-node scripts\validate.mjs      # 静态校验：清单/JSON/图标/包体上限/脚本语法
-node scripts\test-hooks.mjs    # 钩子直调：21 项断言，不需要装插件、不需要开新会话
+node scripts\validate.mjs        # 静态校验：清单/JSON/图标/包体上限/脚本语法
+node scripts\contract-check.mjs   # 宿主契约核对：把官方契约条款抄成可执行检查（372 项）
+node scripts\test-hooks.mjs      # 钩子直调：21 项断言，不需要装插件、不需要开新会话
 ```
+
+`validate.mjs` 的白名单是本仓自己写的假设，**「validate 通过」只等于通过了这套自检，不等于符合宿主契约**。
+`contract-check.mjs` 直接对照运行时内置的权威参考（`plugin-creator/references/local-plugin-v1.md`
+与 `local-plugin-hooks.md`：清单字段、事件表、handler 字段白名单、`timeout` 1–10 秒、matcher 语义、
+包体与路径限制）逐条核对 —— 它曾当场抓出 `exampleQueries` 超上限（契约 0–3 条）这类自检漏掉的问题。
+契约参考文件在运行时内置 skill 里，不在本仓内；换宿主版本后要重新核对一次脚本里的常量。
 
 装好之后的端到端验证：
 
