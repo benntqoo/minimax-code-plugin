@@ -94,7 +94,7 @@ description: 开发与维护本仓（minimax-code-plugin）的 MiniMax Code 本�
 - **`PreToolUse` 每次工具调用都起进程**，延迟会累积；把 matcher 收窄成 `bash|write|edit` 会让针对其它工具的规则**静默失效**。
 - **注入体积**：本仓自设上限，因为宿主 stdout 64 KiB 溢出即杀进程 —— `context[]` ≤20000 **字节**（`session-rules.mjs` 按字节记账，中文 3 字节/字）、entrypoints 单条硬上限 4000 字符且总计 ≤6000 字符（`lib/entrypoints.mjs`）、`MEMORY.md` ≤4000 字符（`recall-memory.mjs`，可用 `MEMORY_LOOP_MAX_CHARS` 覆盖）。
 - **遥测落点**：`${PLUGIN_DATA}/telemetry.jsonl`，宿主实际给的是 `<dataDir>/v2/plugin-data/hooks/<插件名>/`；`PLUGIN_TELEMETRY=off` 或 `CI` 时不写；自带轮转（512 KB / 2000 行）。
-- **图标**：`plugins/*/icon.png` 与 `icon-dark.png` 与宿主内置 Productivity 图标池**逐字节相同**（2026-12-06 核验：project-guardrails 与 skill-forge = `productivity-1.png`，memory-loop = `productivity-2.png`，dark 同名对应）。公开再分发许可不明，社区 PR 不带图标；是否换自绘待用户决定（要同步改清单的 `icon` / `darkIcon`）。
+- **图标**：原图标与宿主内置 Productivity 图标池**逐字节相同**（2026-12-06 核验：project-guardrails 与 skill-forge = `productivity-1.png`，memory-loop = `productivity-2.png`，dark 同名对应），公开再分发许可不明。用户 2026-12-06 拍板换成自绘 512×512 PNG：`icon.png` / `icon-dark.png` **文件名不变**，所以清单的 `icon` / `darkIcon` 路径不用改，但**改图标内容必须升 `version`**。社区 PR 不带图标。
 
 ## 三条分发路径的规则不同
 

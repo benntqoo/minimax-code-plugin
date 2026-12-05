@@ -2,7 +2,8 @@
 // 直调每个钩子脚本 / CLI，用代表性 payload 断言输出 —— 不需要装插件、不需要开新会话。
 //
 // 覆盖：
-//   skill-forge        Stop 推一轮 / stop_hook_active 时放行 / 无信号时放行 / compact 后重注入 /
+//   skill-forge        Stop 推一轮 / stop_hook_active 时放行 / 无信号时放行 / 闸 3 两条（只提到
+//                       技能路径仍推 / 路径附近有写入动词放行）/ compact 后重注入 /
 //                       同 session 第二次节流放行
 //   memory-loop        add 写候选 / 同文重复不覆盖 / SessionStart 注入（MEMORY.md + 插件根 +
 //                       memory-add 提示）/ 空项目仍注入插件根 / CLI status→pending→clear-inbox /
@@ -148,6 +149,41 @@ check("skill-forge / 无信号 → 放行", () => {
   assert(r.status === 0, `退出码应为 0，实际 ${r.status}`);
   assert(r.stdout.trim() === "", `不应有输出，实际：${r.stdout.slice(0, 200)}`);
   return "无输出";
+});
+
+// 闸 3 的两条：只「提到」技能路径不该抑制提醒；路径附近有写入动词才算已经在沉淀。
+// 两条消息只在写入动词上不同 —— 第二条放行才能归因到闸 3，而不是 no_signal。
+const MENTION_ONLY_MSG = NUDGE_MSG + " 顺带核对过 skills/demo/SKILL.md 与 .minimax/skills 目录，没有改动。";
+const WRITING_MSG = NUDGE_MSG + " 已写入 skills/demo/SKILL.md，沉淀到 .minimax/skills/demo/。";
+
+check("skill-forge / 只提到技能路径、无写入动词 → 仍推 block", () => {
+  const root = makeProject("sf-mention-only");
+  const r = runHook("skill-forge", "stop-skill-nudge.mjs", {
+    hook_event_name: "Stop",
+    session_id: `mention-${RUN_ID}`,
+    cwd: root,
+    last_assistant_message: MENTION_ONLY_MSG,
+  }, root);
+  assert(parseOut(r.stdout)?.decision === "block", `应仍推 block，实际：${r.stdout.slice(0, 200)}`);
+  return "列读过的技能路径不再抑制提醒";
+});
+
+check("skill-forge / 路径附近有写入动词 → 放行（already_writing_skill）", () => {
+  const root = makeProject("sf-writing");
+  const r = runHook("skill-forge", "stop-skill-nudge.mjs", {
+    hook_event_name: "Stop",
+    session_id: `writing-${RUN_ID}`,
+    cwd: root,
+    last_assistant_message: WRITING_MSG,
+  }, root, { telemetry: true });
+  assert(r.status === 0, `退出码应为 0，实际 ${r.status}`);
+  assert(r.stdout.trim() === "", `应放行，实际：${r.stdout.slice(0, 200)}`);
+  const t = lastTelemetry(r.dataDir);
+  assert(
+    t?.outcome === "pass" && t?.reason === "already_writing_skill",
+    `遥测应记 already_writing_skill，实际：${JSON.stringify(t)}`,
+  );
+  return "写入动词命中 → 闸 3 放行";
 });
 
 check("skill-forge / SessionStart(compact) → 重新注入三铁律", () => {

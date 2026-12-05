@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "memory-loop",
   "displayName": "Memory Loop（记忆闭环）",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "闭合记忆回路：agent 收尾时用 memory-add 技能把值得长期保留的事实写进候选收件箱，memory-loop 技能按需蒸馏成 MEMORY.md，会话开始时自动注入。含两个技能与一个 SessionStart 钩子。",
   "author": "Jrtou",
   "icon": "icon.png",

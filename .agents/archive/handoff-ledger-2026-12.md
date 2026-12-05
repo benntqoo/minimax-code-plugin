@@ -6,3 +6,8 @@
 | 完成日期 | 事项 | 证据 | 提交号 |
 |---|---|---|---|
 | 2026-12-06 | 宿主实测 project-guardrails 的 PreToolUse deny | 真实 bash 调用被拦且报错带 `[guardrails]` 前缀；钩子遥测记 `outcome=deny`；`node scripts/test-hooks.mjs`（2026-12-06）全绿 | a379436 |
+| 2026-12-06 | 宿主实测 project-guardrails 的 SessionStart 注入 | 新会话开场真的注入 `[entrypoints]` 账本索引 + 体量摘要（`session-entrypoints.mjs`），注入里的行号范围/项数/体量与改动前的本文件逐项吻合；`[guardrails]` 未出现属预期（本仓无 `context[]`），即 `session-rules.mjs` 这条 SessionStart 仍未在宿主验过 | — |
+| 2026-12-06 | 重装后核对已装态契约 | `node scripts/contract-check.mjs "<DataDir>\plugins"` 372 项 0 项不符（重装前的 exampleQueries 4 条已修成 3 条） | — |
+| 2026-12-06 | 宿主实测 skill-forge 的 Stop 钩子 | 新会话跑 8+ 步只读核对任务，收尾命中三类信号 → 宿主遥测 `outcome=block`；因 block 继续的那一轮记 `pass reason=stop_hook_active`（无震荡）；`nudge-state.json` 记该 session 1 次（节流生效）；agent 选 B「本轮无需沉淀」并说明理由与已有 skill 归属，未写文件。首次尝试被闸 3 `already_writing_skill` 静默放行（已入活表） | 待提交 |
+| 2026-12-06 | 宿主复测 skill-forge 闸 3 收紧（提到技能路径但未写入） | 重装后派新会话跑只读核对：第 1 轮遥测 `pass reason=no_signal`（不再记 `already_writing_skill`，直调诊断逐处确认技能路径 ±60 字符窗口内无写入动词）；第 2 轮 `outcome=block` → `pass reason=stop_hook_active`（无连跑），`nudge-state.json` 记该 session 1 次，agent 选 B「本轮无需沉淀」未写文件 | 待提交 |
+| 2026-12-06 | 扫其它仓库的 guardrails.json 有无跨字段正则 | `D:\Code` + `D:\文档` 递归 `-Force` 搜索：真实配置只有本仓 1 份（单条规则、只匹配 `command` 单字段、无锚点、无 JSON 结构），其余全是 `.tmp/hooktests` 夹具与上游 `.workbuddy/tmp` 夹具；上游 `zcode-plugin` 的 `guard.mjs` 本身已是逐字段匹配 | 待提交 |

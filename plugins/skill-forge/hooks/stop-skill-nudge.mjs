@@ -6,7 +6,8 @@
 // 防打扰三道闸（缺一不可）：
 //   1. stop_hook_active === true → 放行（这是因 block 而继续的那一轮，防震荡）
 //   2. 每个 session 最多推 1 次（状态文件节流）
-//   3. 信号保守：必须同时命中「完成动作 + 经验信号 + 具体路径」，且回复里没提到 SKILL.md
+//   3. 信号保守：必须同时命中「完成动作 + 经验信号 + 具体路径」，且收尾消息里没有
+//      「正在写技能」的迹象（技能路径附近有写入动词，见 isAlreadyWritingSkill）
 //
 // 设计取舍：不做静默沉淀。Stop block 会让模型多跑一整轮，用户要等、token 要烧。
 // 所以这里只兜底，主要驱动力放在 skill-forge 技能本身（MiniMax 每轮注入技能清单，
@@ -19,6 +20,31 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { readStdinAsync, field, emitPass, emitBlockStop, emitFailOpen, pluginDataDir } from "./lib/io.mjs";
 import { resolveSkillTarget } from "./lib/project.mjs";
+
+// 闸 3 的判据：收尾消息里是否**正在写技能**。
+//
+// 不是「消息里出现过技能路径」—— 收尾报告里列一句「读过 skills/foo/SKILL.md」太常见，
+// 那等于把提醒永久关掉（2026-12-06 宿主实测：一次 8+ 步任务因此记 already_writing_skill，
+// 而它本该被推）。改成「路径附近有写入动作」：以路径匹配位置为中心取 ±WRITE_WINDOW 字符，
+// 窗口里有写入动词才算在沉淀。
+//
+// 方向性：宁可漏判（多推一轮，agent 回一句「已经写好了」）也不要错判成在沉淀而静默放行 ——
+// 漏判由闸 1（stop_hook_active）兜住，不会连跑。
+const SKILL_PATH_RE = /SKILL\.md|\.minimax[\\/]skills|skills[\\/][a-z0-9-]+[\\/]/gi;
+// 写入动作。**故意不放裸的「更新」「改」「沉淀」** ——「需要更新」「本轮无需沉淀」会误伤。
+// 不加 g：`test` 反复调用不留 lastIndex。
+const WRITE_VERB_RE =
+  /写入|写到|写进|创建|新建|新增|已写|写了|落盘|沉淀到|沉淀进|保存到|已更新|已修改|已改|wrote|created|added|saved|updated|modified/i;
+const WRITE_WINDOW = 60;
+
+/** 收尾消息里是否已经在写技能：任一技能路径的 ±WRITE_WINDOW 窗口内出现写入动词。 */
+function isAlreadyWritingSkill(message) {
+  for (const m of message.matchAll(SKILL_PATH_RE)) {
+    const win = message.slice(Math.max(0, m.index - WRITE_WINDOW), m.index + m[0].length + WRITE_WINDOW);
+    if (WRITE_VERB_RE.test(win)) return true;
+  }
+  return false;
+}
 
 // 整段包在 try/catch 里：库函数意外抛错时退化为放行（空输出 + exit 0），不再以非 0 退出码
 // 丢掉当次输出。兜底走 emitFailOpen —— 遥测里记成 fail_open 并带错误摘要，否则它与「真放行」
@@ -44,7 +70,7 @@ try {
   }
 
   // 闸 3 之一：已经在沉淀了就不再推
-  if (/SKILL\.md|\.minimax[\\/]skills|skills[\\/][a-z0-9-]+[\\/]/i.test(message)) {
+  if (isAlreadyWritingSkill(message)) {
     emitPass("already_writing_skill");
   }
 
