@@ -1,11 +1,14 @@
 ---
 name: skill-forge
-description: 把本轮对话沉淀成一个可复用的项目级 skill。当用户说「沉淀成 skill」「把这个记下来」「以后还用得到」，或一次任务收尾时走过 5 步以上试错、绕过非显然的坑、定下会重复用到的口径时使用。落点是当前项目的 .minimax/skills/。
+description: 把本轮对话沉淀成可复用的项目级 skill，并在用过之后复检、读到错就改。当用户说「沉淀成 skill」「把这个记下来」「以后还用得到」，或一次任务收尾时走过 5 步以上试错、绕过非显然的坑、定下会重复用到的口径时使用；本轮调用过任何 skill 时也用它复检一遍。落点是当前项目的 .minimax/skills/。
 descriptions:
-  zh-Hans: 把本轮对话沉淀成可复用的项目级 skill；触发条件写前面，落在当前项目的 .minimax/skills/。
+  zh-Hans: 把本轮对话沉淀成可复用的项目级 skill，并在用过之后复检、读到错就改；触发条件写前面，落在当前项目的 .minimax/skills/。
 ---
 
 把这次对话里踩过的坑、定下的口径、走通的多步流程，沉淀成一个可复用的 skill。
+
+本技能承载「skill 沉淀三铁律」的全部三条 —— **做完就沉淀 / 用过就复检 / 读到错就修**。
+`session-skill-rules.mjs` 钩子只在 compact / clear 之后补刀，正常会话里靠的就是这份正文。
 
 ## 步骤
 
@@ -14,14 +17,27 @@ descriptions:
    - 踩到并绕过了一个非显然的坑
    - 定下了一条会重复用到的口径或决策
 
-2. **确定边界。** 先列出现有 skill：
+2. **确定边界。** 先列出现有 skill。
 
-   ```bash
-   ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-   ls "$ROOT/.minimax/skills/" 2>/dev/null || echo "(本项目还没有 skill 目录)"
+   **项目根怎么定**（与本插件钩子 `hooks/lib/project.mjs` 同一口径，不要另发明）：从当前工作区
+   **向上找**，`.git` / `.minimax` / `.agents` **三者同等权重、就近者赢**，最多 40 层。
+
+   ⚠️ 不要用 `git rev-parse --show-toplevel`：工作区里越深的 `.minimax/skills` 优先级越高，
+   两种算法指向的目录可能不同；非 git 项目里它还会失败并退回当前目录。
+
+   优先用 `glob` / `read` 工具直接列 `<项目根>/.minimax/skills/`；要用 shell 时按宿主选写法：
+
+   ```powershell
+   # Windows PowerShell
+   Get-ChildItem -LiteralPath "<项目根>\.minimax\skills" -Force | Select-Object Mode,Name
    ```
 
-   ⚠️ 必须先解析到**仓库根**再列 —— 从子目录触发时 `.minimax/skills/` 相对路径会落空，
+   ```bash
+   # macOS / Linux / Git Bash
+   ls -la "<项目根>/.minimax/skills/" 2>/dev/null || echo "(本项目还没有 .minimax/skills/)"
+   ```
+
+   ⚠️ 必须先解析到**项目根**再列 —— 从子目录触发时 `.minimax/skills/` 相对路径会落空，
    于是误判成「本项目还没有 skill」，接着就会新建一个和已有 skill 重复的东西。
    若已有 skill 覆盖同一主题 → **改那个，不要新建**。技能清单有预算，重叠会拉低自动触发率。
 
@@ -53,6 +69,22 @@ descriptions:
    整条 skill 可能被静默丢弃。`name` 用 kebab-case，与目录同名。
 
 6. **报结果。** 一句话：路径 + 覆盖什么场景。不要问「还要不要改」。
+
+## 用过就复检
+
+本轮**真正调用过**任何 skill，收尾前把它回读一遍，只查三件事：
+
+1. 里面的命令 / 路径 / 工具名现在还成立吗 —— 改过的脚本、挪过的目录、换过的工具名最常失效；
+2. 步骤有没有漏 —— 本轮你是照着它做的，哪里卡住了、它却没写；
+3. 判据还准吗 —— 什么算对、什么算错。
+
+任何一条不成立 → **同一轮改掉**，不要只报告。改完一句话说清改了哪个文件的哪一节。
+本轮没调用过任何 skill 就跳过，不要为了复检去通读技能库。
+
+## 读到错就修
+
+读任何 `SKILL.md` 时发现错字、失效路径、已经不成立的判据 → **当场改**，不要只报告。
+改完一句话说明改了什么。
 
 ## 反模式
 

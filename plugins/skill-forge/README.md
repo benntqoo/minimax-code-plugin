@@ -12,7 +12,7 @@ plugins/skill-forge/
 ├── .minimax-plugin/plugin.json   插件清单
 ├── icon.png / icon-dark.png       默认 / 深色图标
 ├── skills/
-│   ├── skill-forge/SKILL.md       把本轮沉淀成 skill（手动触发）
+│   ├── skill-forge/SKILL.md       三条铁律的主渠道：沉淀 + 用过复检 + 读到错就修
 │   └── skill-audit/SKILL.md       体检 skill 库（只读诊断）
 └── hooks/
     ├── hooks.json                 SessionStart(compact|clear) + Stop
@@ -29,6 +29,9 @@ plugins/skill-forge/
    `.minimax/skills/<name>/SKILL.md`，不许问「要不要存」
 2. **用过就复检** —— 本轮调用过 skill，收尾前回读一遍，发现过时命令/错工具名/缺步骤就同轮改
 3. **读到错就修** —— 读 SKILL.md 发现错字或失效路径，当场改，不要只报告
+
+三条**全部**写在 `skills/skill-forge/SKILL.md` 正文里（主渠道，按 description 语义触发）；
+`session-skill-rules.mjs` 只在 compact / clear 之后把它们重新注入一遍。
 
 ## 与 ZCode 版的差异（重要）
 

@@ -19,19 +19,19 @@ import { loadEntrypoints, buildEntrypointBlocks } from "./lib/entrypoints.mjs";
 try {
   const payload = await readStdinAsync();
 
-  if (field(payload, "hook_event_name", "hookEventName") !== "SessionStart") emitPass();
+  if (field(payload, "hook_event_name", "hookEventName") !== "SessionStart") emitPass("not_session_start");
 
   const cwd = field(payload, "cwd") || process.cwd();
   const ctx = resolveProject(cwd);
-  if (ctx.isHome) emitPass(); // home 不是项目
+  if (ctx.isHome) emitPass("home_is_not_project"); // home 不是项目
 
   // 零配置也能有东西：没写 entrypoints[] 时 loadEntrypoints 回退到内置约定集
   // （gate = 仓库里有账本载体文件）。真要关掉，写 "entrypoints": []。
   const loaded = loadEntrypoints(ctx.root);
-  if (!loaded) emitPass(); // 既没配置、也不符合约定 → 什么都不注入
+  if (!loaded) emitPass("no_entrypoints"); // 既没配置、也不符合约定 → 什么都不注入
 
   const blocks = buildEntrypointBlocks(ctx.root, loaded.specs);
-  if (blocks.length === 0) emitPass(); // 无可注入内容 → 不输出空块
+  if (blocks.length === 0) emitPass("empty_entrypoints"); // 无可注入内容 → 不输出空块
 
   emitContext("SessionStart", blocks.join("\n"));
 } catch (err) {

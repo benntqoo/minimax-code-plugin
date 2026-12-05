@@ -5,10 +5,13 @@
 //   skill-forge        Stop 推一轮 / stop_hook_active 时放行 / 无信号时放行 / compact 后重注入 /
 //                       同 session 第二次节流放行
 //   memory-loop        add 写候选 / 同文重复不覆盖 / SessionStart 注入（MEMORY.md + 插件根 +
-//                       memory-add 提示）/ 空项目仍注入插件根 / CLI status→pending→clear-inbox
+//                       memory-add 提示）/ 空项目仍注入插件根 / CLI status→pending→clear-inbox /
+//                       CLI 不给 --cwd 时按 MINIMAX_PROJECT_DIR 解析项目
 //   project-guardrails PreToolUse deny / 未命中放行 / SessionStart 注入约定 / 注入账本索引 /
 //                       BOM 容错 / 逐字段匹配三条 / context 超长截断
-//   io 库              emitFailOpen 的空输出 + exit 0 + fail_open 遥测；六个入口的顶层 catch 接线
+//   io 库              emitFailOpen 的空输出 + exit 0 + fail_open 遥测；emitPass(reason) 的
+//                       放行原因；遥测 plugin 字段取 PLUGIN_DATA 目录名；六个入口的顶层 catch 接线
+//   脚本层             contract-check 对本仓全绿 / 指错目录不再假绿
 //
 // 用法：node scripts/test-hooks.mjs
 // 退出码 0 = 全通过；1 = 有失败。
@@ -243,6 +246,23 @@ check("memory-loop / 空项目（无记忆无候选）→ 仍注入插件根", (
   assert(ctx.includes("插件根"), "无记忆时也必须给插件根，否则技能找不到 CLI");
   assert(ctx.includes("memory-add"), "无记忆时也要提示怎样新增事实");
   return `注入 ${ctx.length} 字符`;
+});
+
+check("memory-loop / CLI 不给 --cwd 时按 MINIMAX_PROJECT_DIR 解析项目", () => {
+  const root = makeProject("ml-hostdir", {});
+  const other = makeProject("ml-otherdir", {});
+  // 进程 cwd 故意指向**另一个**项目：不许回退到 process.cwd()。
+  const res = spawnSync("node", [ML_CLI, "status"], {
+    encoding: "utf-8",
+    cwd: other,
+    env: { ...process.env, MINIMAX_PROJECT_DIR: root },
+  });
+  const out = JSON.parse(res.stdout || "{}");
+  assert(!out.error, `status 不应报错：${res.stdout}`);
+  const got = String(out.root ?? "").replace(/\\/g, "/");
+  const want = root.replace(/\\/g, "/");
+  assert(got === want, `root 应为 MINIMAX_PROJECT_DIR 指向的项目\n  实际 ${got}\n  期望 ${want}`);
+  return `root 落在 MINIMAX_PROJECT_DIR（进程 cwd 是另一个项目）`;
 });
 
 check("memory-loop / CLI status → pending → clear-inbox", () => {
@@ -485,6 +505,27 @@ check("io / emitFailOpen → 空输出 + exit 0 + 遥测 fail_open 带错误摘�
   return `fail_open：${t.error.slice(0, 60)}`;
 });
 
+check("io / emitPass(reason) → 遥测记下放行原因", () => {
+  const r = runIoUnit("project-guardrails", 'm.emitPass("no_signal");');
+  assert(r.status === 0, `退出码应为 0，实际 ${r.status}（stderr: ${r.stderr.slice(0, 300)}）`);
+  assert(r.stdout.trim() === "", `放行不应有输出，实际：${r.stdout.slice(0, 200)}`);
+  const t = lastTelemetry(r.dataDir);
+  assert(t && t.outcome === "pass", `outcome 应为 pass，实际 ${JSON.stringify(t)}`);
+  assert(t.reason === "no_signal", `reason 应为 no_signal，实际 ${JSON.stringify(t.reason)}`);
+  return `pass：${t.reason}`;
+});
+
+check("io / 遥测 plugin 字段取 PLUGIN_DATA 目录名（不是哈希目录名）", () => {
+  const r = runIoUnit("memory-loop", 'm.emitPass("probe");');
+  const t = lastTelemetry(r.dataDir);
+  assert(t, "应写出一行遥测");
+  // 运行时插件根是 plugin-hook-cache/sha256-tree-v1-<hash>，按模块路径上溯会得到哈希；
+  // 真实运行时 PLUGIN_DATA 是 plugin-data/hooks/<插件名>/，目录名才是插件名。
+  assert(t.plugin === "memory-loop", `plugin 应为 memory-loop，实际 ${JSON.stringify(t.plugin)}`);
+  assert(!String(t.plugin).startsWith("sha256"), `plugin 不应是哈希目录名：${t.plugin}`);
+  return `plugin=${t.plugin}`;
+});
+
 const ENTRY_SCRIPTS = [
   ["project-guardrails", "pretooluse-guard.mjs"],
   ["project-guardrails", "session-rules.mjs"],
@@ -549,6 +590,28 @@ check("project-guardrails / context 超长 → 截断且仍远低于 64 KiB", ()
   assert(ctx.includes("已显示"), `截断时应说明显示了几条，实际：${ctx.slice(-200)}`);
   assert(ctx.includes("共 3 条"), "应说明总条数");
   return `stdout ${(bytes / 1024).toFixed(1)} KiB（截断生效）`;
+});
+
+// ---------------------------------------------------------------------------
+// 脚本层：contract-check 不许假绿
+// ---------------------------------------------------------------------------
+
+const CONTRACT_CHECK = join(REPO, "scripts", "contract-check.mjs");
+
+check("scripts / contract-check 对本仓 plugins/ 仍全绿", () => {
+  const res = spawnSync("node", [CONTRACT_CHECK], { encoding: "utf-8", cwd: REPO });
+  assert(res.status === 0, `本仓核对应通过，实际 exit ${res.status}\n${(res.stdout || "").slice(-600)}`);
+  return "0 项不符";
+});
+
+check("scripts / contract-check 指错目录不再假绿", () => {
+  const bogus = join(FIXTURES, `cc-bogus-${RUN_ID}`);
+  mkdirSync(bogus, { recursive: true });
+  const res = spawnSync("node", [CONTRACT_CHECK, bogus], { encoding: "utf-8", cwd: REPO });
+  const text = `${res.stdout ?? ""}${res.stderr ?? ""}`;
+  assert(res.status !== 0, `指错目录必须非 0 退出，实际 ${res.status}\n${text.slice(-400)}`);
+  assert(!/契约核对完成：0 项检查/.test(text), `不应报「0 项检查」的成功：${text.slice(-400)}`);
+  return `exit=${res.status}（不再假绿）`;
 });
 
 // ---------------------------------------------------------------------------

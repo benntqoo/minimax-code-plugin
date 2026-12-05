@@ -26,7 +26,24 @@ import { fileURLToPath } from "node:url";
 
 const REPO = dirname(fileURLToPath(import.meta.url)).replace(/[\\/]scripts$/, "");
 const ROOT = process.argv[2] ?? join(REPO, "plugins");
-const PLUGINS = existsSync(join(ROOT, "memory-loop")) ? ["memory-loop", "project-guardrails", "skill-forge"] : [];
+
+// 本仓应当有的三个包**永远**在核对清单里。
+//
+// 旧实现用 `existsSync(ROOT/memory-loop)` 决定要不要核对：清单为空 → 循环一次都不执行 →
+// 输出「0 项检查，0 项不符」并 exit 0 —— 指错目录、或已装目录里缺一个包，都会**假绿**。
+// 现在清单 = 期望的三个 + 目录里实际存在的任何插件包（多出来的包也顺手核对）。
+const EXPECTED = ["memory-loop", "project-guardrails", "skill-forge"];
+const DISCOVERED = existsSync(ROOT)
+  ? readdirSync(ROOT, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && existsSync(join(ROOT, d.name, ".minimax-plugin", "plugin.json")))
+      .map((d) => d.name)
+  : [];
+const PLUGINS = [...new Set([...EXPECTED, ...DISCOVERED])].sort();
+
+if (!existsSync(ROOT)) {
+  console.error(`契约核对根目录不存在：${ROOT}`);
+  process.exit(1);
+}
 
 // ---- 契约常量 ----
 const CATEGORIES = ["Office", "Studio", "Design & Sites", "Code", "Business", "Sales", "Productivity", "Science & Healthcare", "Education", "Other"];
@@ -159,6 +176,12 @@ for (const plugin of PLUGINS) {
   ok(handlers <= 64, `handler 总数 ${handlers} 超过 64`);
 
   console.log(`    handler 总数=${handlers} · 文件数=${files.length} · 包体=${(total / 1024).toFixed(0)} KiB`);
+}
+
+// 兜底：一次检查都没跑成也是失败 —— 「0 项不符」只有在真的查过东西时才有意义。
+if (checks === 0) {
+  console.error("没有任何检查被执行 —— 拒绝报绿。");
+  process.exit(1);
 }
 
 console.log(`\n契约核对完成：${checks} 项检查，${fails} 项不符`);

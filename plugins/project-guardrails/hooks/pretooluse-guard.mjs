@@ -23,23 +23,23 @@ try {
   const payload = await readStdinAsync();
 
   // 闸 1：只处理 PreToolUse
-  if (field(payload, "hook_event_name", "hookEventName") !== "PreToolUse") emitPass();
+  if (field(payload, "hook_event_name", "hookEventName") !== "PreToolUse") emitPass("not_pretooluse");
 
   const cwd = field(payload, "cwd") || process.cwd();
   const ctx = resolveProject(cwd);
-  if (ctx.isHome) emitPass(); // home 不是项目 —— 否则规则会全局生效
+  if (ctx.isHome) emitPass("home_is_not_project"); // home 不是项目 —— 否则规则会全局生效
 
   // 闸 2：快速路径。没有规则文件就没有意见。
   const g = loadGuardrails(ctx.root);
-  if (!g || g.rules.length === 0) emitPass();
+  if (!g || g.rules.length === 0) emitPass("no_rules");
 
   const toolName = field(payload, "tool_name", "toolName") || "";
   const toolInput = field(payload, "tool_input", "toolInput") || {};
   const fields = matchFields(toolInput);
-  if (fields.length === 0) emitPass();
+  if (fields.length === 0) emitPass("no_matchable_fields");
 
   const hit = evaluate(g, toolName, fields);
-  if (!hit) emitPass(); // 没命中任何规则 → 放行
+  if (!hit) emitPass("no_rule_hit"); // 没命中任何规则 → 放行
 
   emitPermission(hit.action, `[guardrails] ${hit.reason}`);
 } catch (err) {

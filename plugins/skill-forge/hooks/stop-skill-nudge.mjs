@@ -28,24 +28,24 @@ try {
   const eventName = field(payload, "hook_event_name", "hookEventName");
 
   if (eventName !== "Stop") {
-    emitPass();
+    emitPass("not_stop_event");
   }
 
   // 闸 1：因 Stop block 而继续的那一轮，不再重复推
   if (field(payload, "stop_hook_active", "stopHookActive") === true) {
-    emitPass();
+    emitPass("stop_hook_active");
   }
 
   const message = field(payload, "last_assistant_message", "lastAssistantMessage") || "";
   const sessionId = field(payload, "session_id", "sessionId") || "unknown";
 
   if (message.trim().length < 80) {
-    emitPass();
+    emitPass("message_too_short");
   }
 
   // 闸 3 之一：已经在沉淀了就不再推
   if (/SKILL\.md|\.minimax[\\/]skills|skills[\\/][a-z0-9-]+[\\/]/i.test(message)) {
-    emitPass();
+    emitPass("already_writing_skill");
   }
 
   // ---- 信号 ----
@@ -60,7 +60,7 @@ try {
   const PATH_RE = /(?:[\w.-]+[\\/][\w.-]+[\\/][\w.-]+|[\w-]+\.(?:js|ts|kt|py|json|md|toml|ya?ml|gradle|exe))/;
 
   if (!(DONE_RE.test(message) && LESSON_RE.test(message) && PATH_RE.test(message))) {
-    emitPass();
+    emitPass("no_signal");
   }
 
   // ---- 落点：写进当前项目，不是全局库 ----
@@ -69,7 +69,7 @@ try {
   const target = resolveSkillTarget(field(payload, "cwd"));
 
   if (target.isUserLevel) {
-    emitPass();
+    emitPass("user_level_target");
   }
 
   const skillsDirForMsg = target.skillsDir.replace(/\\/g, "/");
@@ -92,7 +92,7 @@ try {
   }
 
   if ((state[sessionId] || 0) >= 1) {
-    emitPass();
+    emitPass("throttled");
   }
 
   // 记账（先写再输出，避免写失败导致重复推送）

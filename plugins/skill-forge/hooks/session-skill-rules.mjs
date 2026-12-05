@@ -19,7 +19,7 @@ try {
   const eventName = field(payload, "hook_event_name", "hookEventName");
 
   if (eventName !== "SessionStart") {
-    emitPass();
+    emitPass("not_session_start");
   }
 
   // 落点按当前工作区现算 —— 插件全局安装，规则注入时必须指向「本项目」而非全局库。

@@ -28,6 +28,18 @@ export function normPath(p) {
 }
 
 /**
+ * 宿主注入的当前轮工作区（`MINIMAX_PROJECT_DIR`）；没有就空串。
+ *
+ * 为什么要有它：payload 的 `cwd` 缺失、或 CLI 在子目录里跑时，`process.cwd()` 指向的
+ * 可能是另一个目录 —— 落点就会与钩子算出的项目根不一致（写 A、运行时读 B）。
+ * 宿主注入的这个变量与钩子看到的是同一个工作区，所以缺省时优先用它。
+ */
+function hostProjectDir() {
+  const v = process.env.MINIMAX_PROJECT_DIR;
+  return v && v.trim() ? v.trim() : "";
+}
+
+/**
  * 项目根标记：`.git` / `.minimax` / `.agents` 同等权重，就近者赢。
  *
  * `.minimax` 是 MiniMax 的工作区标记（项目级 skills / hooks 都在这下面）；
@@ -76,13 +88,14 @@ function basenameOf(p) {
 /**
  * 算出本次会话应当使用的 skill 落点。
  *
- * @param {string} cwd 钩子 payload 里的 cwd（可空，回退 process.cwd()）
+ * @param {string} cwd 钩子 payload 里的 cwd（可空）。为空时依次回退
+ *   宿主注入的 `MINIMAX_PROJECT_DIR`（当前轮工作区）、`process.cwd()`。
  * @returns {{root: string, skillsDir: string, isUserLevel: boolean}}
  *   skillsDir   绝对路径，写文件用这个
  *   isUserLevel true 表示落点与用户级目录重合 —— 调用方应放弃推送
  */
 export function resolveSkillTarget(cwd) {
-  const start = cwd && String(cwd).trim() ? String(cwd) : process.cwd();
+  const start = cwd && String(cwd).trim() ? String(cwd) : hostProjectDir() || process.cwd();
   const root = findProjectRoot(start);
   const skillsDir = join(root, ".minimax", "skills");
 

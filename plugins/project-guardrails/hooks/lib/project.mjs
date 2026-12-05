@@ -17,6 +17,18 @@ export function normPath(p) {
 }
 
 /**
+ * 宿主注入的当前轮工作区（`MINIMAX_PROJECT_DIR`）；没有就空串。
+ *
+ * 为什么要有它：payload 的 `cwd` 缺失时退回 `process.cwd()`，而钩子进程的 cwd 未必是
+ * 当前轮工作区 —— 规则就会作用在另一个项目上。宿主注入的变量与钩子看到的是同一个
+ * 工作区，所以缺省时优先用它。
+ */
+function hostProjectDir() {
+  const v = process.env.MINIMAX_PROJECT_DIR;
+  return v && v.trim() ? v.trim() : "";
+}
+
+/**
  * 项目根标记：`.git` / `.minimax` / `.agents` 同等权重，就近者赢。
  *
  * `.minimax` 是 MiniMax 的工作区标记（项目级 skills / hooks 都在这下面）；
@@ -46,7 +58,7 @@ export function findProjectRoot(start) {
  * 否则会把用户级目录当成项目，规则会意外地对所有会话生效。
  */
 export function resolveProject(cwd) {
-  const start = cwd && String(cwd).trim() ? String(cwd) : process.cwd();
+  const start = cwd && String(cwd).trim() ? String(cwd) : hostProjectDir() || process.cwd();
   const root = findProjectRoot(start);
   return {
     root,

@@ -36,12 +36,12 @@ const ADD_HINT =
 try {
   const payload = await readStdinAsync();
 
-  if (field(payload, "hook_event_name", "hookEventName") !== "SessionStart") emitPass();
+  if (field(payload, "hook_event_name", "hookEventName") !== "SessionStart") emitPass("not_session_start");
 
   const cwd = field(payload, "cwd") || process.cwd();
   const ctx = resolveProject(cwd); // 抛错由外层兜底
   // home 不是项目 —— 放弃，否则等于把全局目录当项目写。
-  if (ctx.isHome) emitPass();
+  if (ctx.isHome) emitPass("home_is_not_project");
 
   const memFile = join(ctx.memoryDir, "MEMORY.md");
   const parts = [];

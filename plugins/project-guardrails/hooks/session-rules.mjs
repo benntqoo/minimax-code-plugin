@@ -26,14 +26,14 @@ const MAX_CONTEXT_BYTES = 20000;
 try {
   const payload = await readStdinAsync();
 
-  if (field(payload, "hook_event_name", "hookEventName") !== "SessionStart") emitPass();
+  if (field(payload, "hook_event_name", "hookEventName") !== "SessionStart") emitPass("not_session_start");
 
   const cwd = field(payload, "cwd") || process.cwd();
   const ctx = resolveProject(cwd);
-  if (ctx.isHome) emitPass(); // home 不是项目
+  if (ctx.isHome) emitPass("home_is_not_project"); // home 不是项目
 
   const g = loadGuardrails(ctx.root);
-  if (!g || g.context.length === 0) emitPass();
+  if (!g || g.context.length === 0) emitPass("no_context");
 
   const lines = [];
   let used = 0;

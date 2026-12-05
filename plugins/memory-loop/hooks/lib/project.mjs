@@ -19,6 +19,18 @@ export function normPath(p) {
 }
 
 /**
+ * 宿主注入的当前轮工作区（`MINIMAX_PROJECT_DIR`）；没有就空串。
+ *
+ * 为什么要有它：钩子用 payload 的 `cwd`、CLI 用 `process.cwd()`，两套真源在子目录里
+ * 就会分叉 —— 候选写进 A、蒸馏时读 B。宿主注入的这个变量与钩子看到的是同一个工作区，
+ * 所以 CLI 缺省（没给 `--cwd`）时优先用它，两侧落点才一致。
+ */
+function hostProjectDir() {
+  const v = process.env.MINIMAX_PROJECT_DIR;
+  return v && v.trim() ? v.trim() : "";
+}
+
+/**
  * 项目根标记：`.git` / `.minimax` / `.agents` 同等权重，就近者赢。
  *
  * ⚠️ 三个插件（skill-forge / memory-loop / project-guardrails）的标记表必须一致，
@@ -49,7 +61,7 @@ export function findProjectRoot(start) {
  * 记忆随 git 同步）。仓库可用 guardrails.json 的 `memory.dir` 覆盖。
  */
 export function resolveProject(cwd) {
-  const start = cwd && String(cwd).trim() ? String(cwd) : process.cwd();
+  const start = cwd && String(cwd).trim() ? String(cwd) : hostProjectDir() || process.cwd();
   const root = findProjectRoot(start);
   return {
     root,
@@ -106,7 +118,10 @@ function readMemoryDirOverride(root) {
 //                                                               （不给 --fact 则从标准输入读正文）
 //   node <plugin>/hooks/lib/project.mjs pending               → 每行一条待蒸馏候选（JSON）
 //   node <plugin>/hooks/lib/project.mjs clear-inbox           → 蒸馏完成后清空收件箱
-//   任意子命令可加 --cwd <路径> 指定项目目录（缺省当前目录）
+//   任意子命令可加 --cwd <路径> 指定项目目录
+//   缺省顺序：--cwd > 宿主注入的 MINIMAX_PROJECT_DIR（当前轮工作区）> process.cwd()
+//   —— 钩子按 payload 的 cwd 算根，CLI 缺省若只认 process.cwd()，在子目录里跑就会
+//      「候选写进 A、蒸馏读 B」。MINIMAX_PROJECT_DIR 与钩子看到的是同一个工作区。
 //
 // 任何异常都输出 {error} 并 exit 1，绝不静默成功。
 // ---------------------------------------------------------------------------

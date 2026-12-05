@@ -52,7 +52,7 @@ export function field(payload, snake, camel) {
 
 /** 往会话上下文里推一段文字（SessionStart / PostToolUse / SubagentStart 等）。 */
 export function emitContext(eventName, text) {
-  if (!text) return emitPass();
+  if (!text) return emitPass("empty_context");
   write({
     hookSpecificOutput: {
       hookEventName: eventName,
@@ -80,7 +80,7 @@ export function emitPermission(decision, reason) {
  * 把模型逼成连跑 8 轮。调用方必须自己做一次性节流（见 stop-skill-nudge.mjs）。
  */
 export function emitBlockStop(reason) {
-  if (!reason) return emitPass();
+  if (!reason) return emitPass("empty_block_reason");
   write({ decision: "block", reason });
 }
 
@@ -90,21 +90,58 @@ export function emitBlockStop(reason) {
 // fail-open 的代价是故障不可见：这里把每次输出 / 放行同步记一行。
 // 落点用 MiniMax 注入的 PLUGIN_DATA（宿主托管的可写目录），不写进用户 home。
 // 三条硬约束：同步写（exit 前落盘）、自带轮转（512KB / 2000 行）、失败绝不影响钩子。
+// `reason` 记「为什么放行」—— 只记 outcome 的话，五种放行原因（事件不匹配 / 无信号 /
+// 节流 / home / 没配置）在遥测里长得一模一样，「装了没生效」就无从排查。
 // 关闭：PLUGIN_TELEMETRY=off（CI 自动关）。
 // ---------------------------------------------------------------------------
 const T0 = Date.now();
 const TELEMETRY_PLUGIN = telemetryPluginName(fileURLToPath(import.meta.url));
 
 /**
- * 从 io 模块路径推插件名：向上找到 hooks 目录，再取它的上一级目录名。
- * 仓库布局 plugins/<名>/hooks/lib/io.mjs → hooks 的上一级即插件名；
- * 安装布局 <dataDir>/plugins/<名>/hooks/lib/io.mjs → 同样是 <名>。
+ * 遥测里的插件名。三级取，**前两级才是真实运行时能用的**：
+ *
+ *  1. `PLUGIN_DATA` 的目录名 —— 宿主按插件名建目录（`<dataDir>/v2/plugin-data/hooks/<插件名>/`），
+ *     零 I/O。PreToolUse 是热路径（每次工具调用都跑），不能为了一行遥测去读文件，所以它排第一。
+ *  2. `PLUGIN_ROOT` 下清单的 `name` —— 权威身份，代价是一次文件读。
+ *  3. 模块路径上溯到 `hooks` 再取上一级 —— **这一条在真实运行时是错的**：宿主给插件根的是
+ *     `plugin-hook-cache/sha256-tree-v1-<hash>`，上溯得到的是哈希目录名而不是插件名。
+ *     旧实现只有第 3 条，于是遥测里的 `plugin` 字段一直是哈希，按它聚合/过滤等于没用。
+ *     保留它只为源码仓与 `<dataDir>/plugins/<名>` 布局下仍能工作。
+ *
+ * 三级都取不到 → `"unknown"`。本函数绝不抛错。
  */
 export function telemetryPluginName(modulePath) {
+  const fromData = pluginDataDirName(process.env.PLUGIN_DATA || process.env.MINIMAX_PLUGIN_DATA);
+  if (fromData) return fromData;
+
+  const fromManifest = manifestPluginName(process.env.PLUGIN_ROOT || process.env.MINIMAX_PLUGIN_ROOT);
+  if (fromManifest) return fromManifest;
+
   let dir = dirname(String(modulePath));
   while (basename(dir) !== "hooks" && dirname(dir) !== dir) dir = dirname(dir);
   if (basename(dir) !== "hooks") return "unknown";
   return basename(dirname(dir));
+}
+
+/** 取目录名；空串、或是「没有插件语义」的兜底目录名（PLUGIN_DATA 缺失时回落的临时目录）返回空串。 */
+function pluginDataDirName(p) {
+  if (!p || !String(p).trim()) return "";
+  const base = basename(resolve(String(p).trim()));
+  if (!base || base === "minimax-plugin-data") return "";
+  return base;
+}
+
+/** 读 `<PLUGIN_ROOT>/.minimax-plugin/plugin.json` 的 `name`；文件不存在 / JSON 坏 / 字段不对 → 空串。 */
+function manifestPluginName(root) {
+  if (!root || !String(root).trim()) return "";
+  try {
+    const path = join(resolve(String(root).trim()), ".minimax-plugin", "plugin.json");
+    if (!existsSync(path)) return "";
+    const parsed = JSON.parse(readFileSync(path, "utf-8").replace(/^\uFEFF/, ""));
+    return parsed && typeof parsed.name === "string" ? parsed.name.trim() : "";
+  } catch {
+    return "";
+  }
 }
 
 /** 插件可写状态目录：优先 PLUGIN_DATA（宿主注入），退回临时目录。 */
@@ -114,7 +151,7 @@ export function pluginDataDir() {
   return resolve(dir);
 }
 
-function recordTelemetry(outcome, event, error) {
+function recordTelemetry(outcome, event, error, reason) {
   try {
     if (process.env.PLUGIN_TELEMETRY === "off" || process.env.CI) return;
     const dir = pluginDataDir();
@@ -134,15 +171,16 @@ function recordTelemetry(outcome, event, error) {
         event: event ?? null,
         outcome,
         ms: Date.now() - T0,
+        ...(reason ? { reason } : {}), // 放行原因：no_signal / throttled / home_is_not_project …
         ...(error ? { error } : {}), // 只有兜底放行带：出了什么事
       }) + "\n",
     );
   } catch {}
 }
 
-/** 放行 = 空输出 + exit 0。不要显式发 allow。 */
-export function emitPass() {
-  recordTelemetry("pass");
+/** 放行 = 空输出 + exit 0。不要显式发 allow。`reason` 写清「为什么放行」，遥测里可查。 */
+export function emitPass(reason) {
+  recordTelemetry("pass", null, null, reason);
   process.exit(0);
 }
 
