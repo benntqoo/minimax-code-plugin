@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "tool": "bash",
+      "pattern": "\\bnpm(\\.cmd|\\.ps1)?\\s+(install|i|add)\\b",
+      "action": "deny",
+      "reason": "本仓库禁止 npm install（脚本只用 node 直接跑 .mjs，不需要装依赖）"
+    }
+  ]
+}
