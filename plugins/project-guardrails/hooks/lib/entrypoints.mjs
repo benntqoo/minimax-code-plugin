@@ -14,7 +14,7 @@
 // （`check-doc-budget.py --config`）**同一个文件**，单一真源。无该文件时退回
 // BUDGET_DEFAULTS（值须与该脚本 DEFAULTS 相等，否则两处会漂移）。
 //
-// **零配置开箱即用**（v1.1.1）：仓库**不写** `entrypoints[]` 时，回退到内置约定集
+// **零配置开箱即用**（上游 zcode-plugin v1.1.1 起）：仓库**不写** `entrypoints[]` 时，回退到内置约定集
 // （`defaultSpecs`）—— 只要仓库里有账本载体文件（默认 `.agents/HANDOFF.md`，2026-11-28 起），
 // 开场就自动注入「待办账本索引 + 体量摘要」。载体的位置跟随交接文档：`doc-budget.json` 里 `documents`
 // 的 handoff 条目挪到哪，它就跟到哪；`ledger.path` 显式写了才另指文件（见 resolveDerivedPaths）。

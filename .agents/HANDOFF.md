@@ -13,7 +13,6 @@
 
 | 状态 | 事项 | 备注 |
 |---|---|---|
-| 🟡 | `entrypoints.mjs:17` 注释里的 `v1.1.1` | 该注释指上游 ZCode 的版本；本包刚升到 1.1.1 后数字巧合，读者会误判成同一回事。改注释（写成「上游 v1.1.1」）还是保持现状，待裁定。 |
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。 |
 | ⏳ | 钩子运行时行为的完整实测 | 11 个事件里已在宿主验过 `SessionStart`（memory-loop 记忆注入、project-guardrails `[entrypoints]` 账本索引）、`PreToolUse`（deny）、`Stop`（skill-forge block + 一次性节流），其余待实测；`session-rules.mjs` 这条 SessionStart 仍未验过。 |
 | 🟡 | `review-agents` 0.3.0 复测时两条轴报回的三条判断题 | 第7段：README 版本说明里抄了单次实测字数（与 `mcode-plugin-dev` SKILL.md「数字会变，别抄进结论」相抵）；`spec-reviewer.md` 硬上限三条与另一轴逐字重复（Duplicated Code）；`spec-reviewer.md` 要求保留组标题与第 3 条「只有发现本身」措辞上有张力。三条都是判断题，改不改待裁定；改定义要升 `version` 并由用户重装。 |
