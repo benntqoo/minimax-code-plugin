@@ -14,7 +14,38 @@
 | 状态 | 事项 | 备注 |
 |---|---|---|
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。**2026-12-07 复查（`gh pr view`，与上一轮逐项相同，约 26 小时无变化）**：三个都是 `OPEN` + `MERGEABLE`、`isDraft: false`、`mergeStateStatus: UNSTABLE`、`reviewDecision` 为空；`Proof` 检查仍是 2026-12-05 的 `SKIPPED`（#90 15:58:33Z / #91 16:05:20Z / #92 15:58:37Z）；0 评论、0 评审；`updatedAt` 仍停在 2026-12-05T16:02:04Z / 16:05:18Z / 16:02:11Z。 |
-| ⏳ | 钩子运行时行为的完整实测 | 三个包只注册 3 类事件、5 个 handler（不是「11 个事件」）。已验：SessionStart（memory-loop 注入、pg `[entrypoints]`、pg `session-rules.mjs` 的 `[guardrails]` 注入，见第10段；skill-forge 的 compact 臂见第13段）、PreToolUse deny、Stop block + 一次性节流。**`source` 已能区分**（第14段，探针包 0.4.0）：新建会话 `startup`、**Desktop 分叉是 `resume`（不是 `fork`）**、`compact` 已观察；`fork` 本轮未观测到。未验：**`clear`**（本机无 TUI，仍按契约不实测）。第4段那几项已结（第14段）：`mcpServers: []` 确实清空 MCP、插件自带 MCP 工具与 profile 的 ready 服务器在子会话都可见、`tools` 白名单不限制 MCP；模型不可用**不报 `MODEL_SELECTION_INVALID`**（派发层静默落父模型）。只剩「定义层钉坏模型的包整包不可见」的原因未取到 —— 宿主不给任何诊断，归因属推断。已装探针副本已由用户删除（已装态 `contract-check` 回到 445 项 0 不符，见第14段补记2）。 |
+
+## 2026-12-07（第15段）钩子实测剩余两项按契约判定结账
+
+- 触发：活表「钩子运行时行为的完整实测」只剩两项（`clear` 这个 `source`、定义层钉坏模型的包整包不可见的原因），
+  用户要求按契约判定结账、整行移入冷层。
+- **项一 `clear`：行为面已闭合，只剩「宿主何时报 `clear`」这个事实未验。**
+  - 契约只保证 `clear` 是 `SessionStart` 输入 `source` 的合法取值之一（`local-plugin-hooks.md:68`），
+    **没有规定它由哪个操作产生**；同文件 `:88-90` 把 `/clear` 写在 `SessionEnd` 的触发场景里（TUI），
+    并没有说 `SessionStart` 的 `source=clear` 也来自 TUI —— 第13段那句「`clear` 只能由 TUI 产生」不能当契约依据
+    （与第14段已推翻的 `resume` 同类）。
+  - 行为面：本仓 4 个 SessionStart handler 的 matcher 都含 `clear`（memory-loop `hooks.json:5`、
+    pg `hooks.json:5` 与 `:16`、skill-forge `hooks.json:5`），matcher 是 `|` 分隔的精确值
+    （`local-plugin-hooks.md:57-59`），所以 `clear` 会命中；四个脚本**都不读 `source`**
+    （全仓 `plugins/**/hooks/**` 搜 `source` 只有 `entrypoints.mjs:25-27` 的注释与无关的
+    `source: "convention"` / `"config"` 字段）→ `clear` 与已验的 `startup` / `resume` / `compact`
+    走同一段代码，行为差异为零。
+  - 未验的只剩「宿主在什么操作下报 `source=clear`」本身；本机无 TUI（第13段核查），不再追。
+    `fork` 同样未观测到（第14段）。
+- **项二 定义层钉坏模型：整包被拒是契约已有的机制，但「模型 id 不存在」这个触发条件只算推断。**
+  - 契约有整包被拒的机制：`local-plugin-agents.md:32-33`（声明的文件缺失 / 越界 / 超 1 MiB /
+    frontmatter 非法 / 字段类型非法 → rejects the whole package），实测的「整包不可见」与该形态一致。
+  - 但契约列的拒绝原因里没有「模型 id 不存在」：`:62` 只要求 `model` 是 `provider/model`；
+    `:75-77` 描述的是运行期行为（模型不可用 → 任务以 `MODEL_SELECTION_INVALID` 失败、不回退父模型），
+    而本机实测两条都与它不同 —— 派发层静默落父模型不报错（第14段），定义层是加载期整包不可见
+    且宿主不给任何诊断（设置界面 / `install.ps1` / 应用运行日志 / Electron 主日志 /
+    `observability-outbox.jsonl` 全无条目）。
+  - 归因依据只有两组对照：第4段第二轮（钉 `minimax/MiniMax-M4` 的包正常加载、模型被尊重）与本仓
+    `review-agents`（两个 subagent 都钉 `model: minimax/MiniMax-M4` + `effort: high`，正常加载）；
+    未做同轮对照（把 `model` 改成有效值或删掉再重装一次即可判定）。诊断路径已走完，不再追原因。
+  - 对本仓的操作口径：定义层只钉本机确实可用的模型（现状已满足），不把
+    「整包不可见 = 模型 id 不存在」写成已证事实。
+- 本段只改 `.agents/HANDOFF.md` 与冷层（不是包内容）：四个包的 `version` 不用升，不用重装。
 
 ## 2026-12-07（第14段）探针包 0.4.0 实测：分叉报 `resume`、MCP 四臂判定、坏模型不报错静默落父模型
 
