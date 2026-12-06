@@ -14,7 +14,7 @@
 | 状态 | 事项 | 备注 |
 |---|---|---|
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。 |
-| ⏳ | 钩子运行时行为的完整实测 | 三个包只注册 3 类事件、5 个 handler（不是「11 个事件」）。已验：SessionStart（memory-loop 注入、pg `[entrypoints]`、pg `session-rules.mjs` 的 `[guardrails]` 注入，见第10段；skill-forge 的 compact 臂见第13段）、PreToolUse deny、Stop block + 一次性节流。**`source` 已能区分**（第14段，探针包 0.4.0）：新建会话 `startup`、**Desktop 分叉是 `resume`（不是 `fork`）**、`compact` 已观察；`fork` 本轮未观测到。未验：**`clear`**（本机无 TUI，仍按契约不实测）。第4段那几项已结（第14段）：`mcpServers: []` 确实清空 MCP、插件自带 MCP 工具与 profile 的 ready 服务器在子会话都可见、`tools` 白名单不限制 MCP；模型不可用**不报 `MODEL_SELECTION_INVALID`**（派发层静默落父模型）。只剩「定义层钉坏模型的包整包不可见」的原因未取到 —— 宿主不给任何诊断，归因属推断。 |
+| ⏳ | 钩子运行时行为的完整实测 | 三个包只注册 3 类事件、5 个 handler（不是「11 个事件」）。已验：SessionStart（memory-loop 注入、pg `[entrypoints]`、pg `session-rules.mjs` 的 `[guardrails]` 注入，见第10段；skill-forge 的 compact 臂见第13段）、PreToolUse deny、Stop block + 一次性节流。**`source` 已能区分**（第14段，探针包 0.4.0）：新建会话 `startup`、**Desktop 分叉是 `resume`（不是 `fork`）**、`compact` 已观察；`fork` 本轮未观测到。未验：**`clear`**（本机无 TUI，仍按契约不实测）。第4段那几项已结（第14段）：`mcpServers: []` 确实清空 MCP、插件自带 MCP 工具与 profile 的 ready 服务器在子会话都可见、`tools` 白名单不限制 MCP；模型不可用**不报 `MODEL_SELECTION_INVALID`**（派发层静默落父模型）。只剩「定义层钉坏模型的包整包不可见」的原因未取到 —— 宿主不给任何诊断，归因属推断。已装探针副本已由用户删除（已装态 `contract-check` 回到 445 项 0 不符，见第14段补记2）。 |
 
 ## 2026-12-07（第14段）探针包 0.4.0 实测：分叉报 `resume`、MCP 四臂判定、坏模型不报错静默落父模型
 
@@ -88,6 +88,15 @@
 - `v2/plugin-data/hooks/zz-probe/probe.jsonl` 是本轮证据文件，**保留未删**。
 - 三件套实跑（撤源码探针之后）：`validate.mjs` 四个包全过；`contract-check.mjs` 源码态回到 445 项 0 不符、
   已装态 639 项 0 不符（含两个探针副本）；`test-hooks.mjs` 28/28。
+
+### 补记2：已装探针副本已由用户删除
+
+- 用户在自己终端删掉了 `<DataDir>/plugins/zz-probe` 与 `<DataDir>/plugins/zz-probe-badmodel`：`Test-Path` 两个都是 `False`，
+  已装目录只剩 memory-loop / project-guardrails / review-agents / skill-forge 四个包。
+- 已装态 `contract-check` 回到 445 项 0 不符（与源码态一致）。
+- 本会话的插件 subagent 清单里 `zz-probe:*` 四个探针已消失，`mcp__zz-probe-server__zz_probe_ping` 也从可用工具里消失 —— 与删除一致。
+- `v2/plugin-data/hooks/zz-probe/probe.jsonl` 仍是本轮证据，保留未删。
+- 上一条补记里「已装副本删不掉，要用户自己删」与「已装态 639」自此不再成立；原文按本仓惯例不改，以本补记为准。
 
 ## 2026-12-06（第13段）`resume` / `clear` 按契约判定不实测，活表该行收窄
 
