@@ -96,6 +96,16 @@
   宿主 `plugin_list` 显示 `review-agents` 0.3.2 enabled；已装 README 里已是新口径（「主 agent 有可能自发派它们，但不可靠」）与 0.3.2 版本条目。
 - 纯文档 + 版本号改动，没有重测 subagent 行为。活表那行按投影规则结账入冷层。
 
+### 补记3：测试现场已清理
+
+- `.tmp/guardrails-probe/` 已删除 —— 走运行时回收站通道（`mavis-trash`），不是永久删除，`Test-Path` 复查已不存在。
+  `.tmp/hooktests/` 是 `test-hooks.mjs` 故意保留的夹具，未动。
+- 三个探针会话已归档（`session_update` 置 `archived: true`，再用 `session_list(archive_filter: "Archived")` 读回确认）：
+  `mvs_0be1c23de48a46449c599fcaeebb3f90`（probe-session-rules）、`mvs_df44a4676b3b4c92ba9c1897eaa9db5b`（probe-fork-source）、
+  `mvs_5afaa12a393447c8b6f31df022c077c7`（probe-spontaneous-review）。归档可逆，需要原始记录时能取回。
+- 本段末尾那条「遗留：`.tmp/guardrails-probe/` 留在盘上；三个探针会话未归档」自此不再成立 —— 原文按本仓惯例不改，以本补记为准。
+- 清理后 `git status --porcelain` 为空，`master` 与 `origin/master` 同步。
+
 ## 2026-12-06（第9段）review-agents 0.3.1 — README 的 `mcpServers` 口径已更正
 
 - 触发：上一轮盘点确认账本第 4 行（README 口径过期）仍未结，用户选先处理这一项。
