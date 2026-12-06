@@ -14,9 +14,46 @@
 | 状态 | 事项 | 备注 |
 |---|---|---|
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。 |
-| ⏳ | 钩子运行时行为的完整实测 | 11 个事件里已在宿主验过 `SessionStart`（memory-loop 记忆注入、project-guardrails `[entrypoints]` 账本索引）、`PreToolUse`（deny）、`Stop`（skill-forge block + 一次性节流），其余待实测；`session-rules.mjs` 这条 SessionStart 仍未验过。 |
+| ⏳ | 钩子运行时行为的完整实测 | 三个包只注册 3 类事件、5 个 handler（不是「11 个事件」）。已验：SessionStart（memory-loop 注入、pg `[entrypoints]`、**pg `session-rules.mjs` 的 `[guardrails]` 注入**，见第10段）、PreToolUse deny、Stop block + 一次性节流；分叉会话的首个回合会触发 SessionStart，但遥测不记 `source`，`fork` 与 `startup` 分不开。未验：`resume` / `clear` / `compact` 三个 source（清空、压缩、重开旧会话都是应用侧动作，需用户触发）；「skill-forge compact 分支已验过」只见于会话记忆摘要，仓库文档与遥测里没有对应记录，未复核。第4段另两项（钉住的模型不可用是否报 `MODEL_SELECTION_INVALID`、插件自带 MCP 工具在子会话是否可见）仍需临时探针包 + 用户跑 `scripts/install.ps1`。 |
+| 🟡 | `review-agents` README「主 agent 自发派插件 subagent 一次都没出现」已被一次实测推翻 | 第10段：新会话的提示词只要求评审最近一次提交（不含 review-agents / 插件 / subagent / 派 这类词），主 agent 自己并行派了 `review-agents:standards-reviewer` 与 `review-agents:spec-reviewer`。`plugins/review-agents/README.md:29-30` 与本文件第4段同一句要改；1 次只是反例，不足以改成「会自发派」。改 README 要升 `version` 并由用户重装。 |
 | 🟡 | `review-agents` 0.3.0 复测时两条轴报回的三条判断题 | 第7段：README 版本说明里抄了单次实测字数（与 `mcode-plugin-dev` SKILL.md「数字会变，别抄进结论」相抵）；`spec-reviewer.md` 硬上限三条与另一轴逐字重复（Duplicated Code）；`spec-reviewer.md` 要求保留组标题与第 3 条「只有发现本身」措辞上有张力。三条都是判断题，改不改待裁定；改定义要升 `version` 并由用户重装。 |
 | 🔴 | 修文档里的过期自检计数 | `README.md:32` / `README.md:66` 与 `.minimax/skills/mcode-plugin-dev/SKILL.md:68` 里抄的校验项数已过期（真值以 `node scripts/contract-check.mjs` / `node scripts/test-hooks.mjs` 实跑为准）。改法待定：改成不写数字（只给命令 + 日期）还是更新数字。 |
+
+## 2026-12-06（第10段）钩子运行时实测三连：`session-rules` 注入已验、分叉首回合触发、主 agent 自发派了插件 subagent
+
+- 触发：用户批准开新会话，实测账本「钩子运行时行为的完整实测」这一项。
+- **范围纠正**：原行写「11 个事件里…其余待实测」把范围说大了 —— 三个包只注册 3 类事件、5 个 handler：
+  SessionStart ×4（memory-loop `recall-memory.mjs`、pg `session-rules.mjs`、pg `session-entrypoints.mjs`，三者 matcher 都是
+  `startup|resume|clear|compact|fork`；skill-forge `session-skill-rules.mjs` 的 matcher 是 `compact|clear`）、PreToolUse ×1、Stop ×1。
+  真正没验的只有 `session-rules.mjs` 与 SessionStart 的 `resume` / `clear` / `fork` 三个 source。
+- **`session-rules.mjs` 宿主实测通过。** 本仓 `.agents/guardrails.json` 没有 `context[]`，它在 `session-rules.mjs:36` 永远
+  `pass reason=no_context`，所以在 `.tmp/guardrails-probe/`（gitignored）另建工作区，放一份带两条 `context[]` 的
+  `.agents/guardrails.json`（含唯一标记 `PROBE-MARKER-7Q2X`）。先直调预检（`PLUGIN_TELEMETRY=off`，不污染遥测）：
+  该目录输出 `[guardrails]` 块、本仓根输出空、该目录下 `session-entrypoints.mjs` 输出空。
+  新会话 `mvs_0be1c23de48a46449c599fcaeebb3f90`（workspace = 该目录）：遥测 13:20:30.613Z 新增 `SessionStart / context`（28 → 29），
+  紧接 13:20:30.631Z `pass reason=no_entrypoints` —— 该目录下只有 session-rules 会出 context，所以那条只能来自它；
+  会话逐字引用了含标记的块；`session_messages(include_tool_outputs)` 核真实工具调用只有 `skill` 与 `mcp_invoke session_send`，
+  没有 `read` / `grep` / `glob` / `bash`，所以那段文字来自注入、不是它去读文件读来的。
+- **分叉：创建分叉不触发钩子，分叉会话的第一个回合触发 SessionStart。** `session_fork` 出 `mvs_df44a4676b3b4c92ba9c1897eaa9db5b`，
+  创建后 SessionStart 行数不变（pg 29 / memory-loop 46）；向它发一条消息起回合后，13:21:18.047Z `pass no_context` +
+  13:21:18.055Z `SessionStart / context` + memory-loop 13:21:18.061Z `context`。
+  **限制**：遥测只记 `plugin / event / outcome / reason`（`lib/io.mjs:168-176`），不记 `source`，所以这次触发**分不清是 `fork` 还是 `startup`**，
+  不能记成「fork 已验」；要区分得临时把 `source` 写进遥测（改源码 + 用户重装）。
+  附带：`session_fork` 不接受 `session: "me"`（返回 `INVALID_ARGUMENT: source-not-found`），要传显式 session id。
+- **主 agent 自发派插件 subagent：出现了一次，推翻「0 次」。** 新会话 `mvs_5afaa12a393447c8b6f31df022c077c7`（本仓），
+  提示词只要求「审一下最近一次提交有没有问题」（写法 / 漏做多做做错 / bug 三问），**没有**出现 review-agents、插件、subagent、派 这类词。
+  `session_messages(include_tool_outputs)` 核真实调用：它先自己跑 `git show`、读账本，然后并行两条 `task` ——
+  `agent_name: "review-agents:standards-reviewer"` 与 `"review-agents:spec-reviewer"`，两个子会话都跑完并被采纳进结论。
+  这与 `plugins/review-agents/README.md:29-30`「三轮十次全是显式点名，主 agent 自发派插件 subagent 一次都没出现」以及本文件第4段同一句相抵。
+  **证据强度**：1 次、1 个提示词、1 个仓库 —— 只能当反例，不足以改成「会自发派」。已入活表待裁定（改 README 要升 `version` + 用户重装）。
+- 未验：`resume` / `clear` / `compact` 三个 source（清空、压缩、重开旧会话都是应用侧动作）；第4段另两项（钉住的模型不可用是否报
+  `MODEL_SELECTION_INVALID`、插件自带 MCP 工具在子会话是否可见）仍需临时探针包 + 用户跑 `scripts/install.ps1`。
+  「skill-forge compact 分支已验过」只在会话记忆摘要里，仓库文档与遥测里都没有对应记录，本轮未复核，不当作已验。
+- 顺带：那次自发评审对已推送的 `d506df5` / `975294d` 报了 5 条判断题 + 1 条低优先缺失 —— 冷层新增行的事项列没承接被结账的「0.3.1 重装」；
+  第9段没记「安装由用户在自己终端跑 `scripts/install.ps1`」这一环；第9段的重装核验证据与冷层行逐字重复；
+  第9段尾句与上一行重复，且「不需要宿主实测」与同条里已做 `plugin_list` 核验字面有张力；冷层行里的「0 处不一致」是会变的数字；
+  另 `.agents/HANDOFF.md` 第9段开头仍按「第 4 行」指代一个已删的活表行。本轮**未改这些文件**，待用户裁定。
+- 遗留：`.tmp/guardrails-probe/` 留在盘上（gitignored，`git check-ignore` 命中）；三个探针会话未归档。
 
 ## 2026-12-06（第9段）review-agents 0.3.1 — README 的 `mcpServers` 口径已更正
 
