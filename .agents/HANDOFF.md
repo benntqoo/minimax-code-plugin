@@ -13,7 +13,7 @@
 
 | 状态 | 事项 | 备注 |
 |---|---|---|
-| 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。 |
+| 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。**2026-12-07 复查（`gh pr view`，与上一轮逐项相同，约 26 小时无变化）**：三个都是 `OPEN` + `MERGEABLE`、`isDraft: false`、`mergeStateStatus: UNSTABLE`、`reviewDecision` 为空；`Proof` 检查仍是 2026-12-05 的 `SKIPPED`（#90 15:58:33Z / #91 16:05:20Z / #92 15:58:37Z）；0 评论、0 评审；`updatedAt` 仍停在 2026-12-05T16:02:04Z / 16:05:18Z / 16:02:11Z。 |
 | ⏳ | 钩子运行时行为的完整实测 | 三个包只注册 3 类事件、5 个 handler（不是「11 个事件」）。已验：SessionStart（memory-loop 注入、pg `[entrypoints]`、pg `session-rules.mjs` 的 `[guardrails]` 注入，见第10段；skill-forge 的 compact 臂见第13段）、PreToolUse deny、Stop block + 一次性节流。**`source` 已能区分**（第14段，探针包 0.4.0）：新建会话 `startup`、**Desktop 分叉是 `resume`（不是 `fork`）**、`compact` 已观察；`fork` 本轮未观测到。未验：**`clear`**（本机无 TUI，仍按契约不实测）。第4段那几项已结（第14段）：`mcpServers: []` 确实清空 MCP、插件自带 MCP 工具与 profile 的 ready 服务器在子会话都可见、`tools` 白名单不限制 MCP；模型不可用**不报 `MODEL_SELECTION_INVALID`**（派发层静默落父模型）。只剩「定义层钉坏模型的包整包不可见」的原因未取到 —— 宿主不给任何诊断，归因属推断。已装探针副本已由用户删除（已装态 `contract-check` 回到 445 项 0 不符，见第14段补记2）。 |
 
 ## 2026-12-07（第14段）探针包 0.4.0 实测：分叉报 `resume`、MCP 四臂判定、坏模型不报错静默落父模型
