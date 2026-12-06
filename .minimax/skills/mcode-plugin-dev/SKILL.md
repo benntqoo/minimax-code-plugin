@@ -65,7 +65,7 @@ description: 开发与维护本仓（minimax-code-plugin）的 MiniMax Code 本�
 | `node scripts/contract-check.mjs ["<DataDir>\plugins"]` | 把宿主契约抄成可执行检查；期望清单固定为三个包，指错目录不会假绿 | 共享事件预算、stdout/注入体积边界、各事件输出形状、宿主是否真有 `node` |
 | `node scripts/test-hooks.mjs` | 直调钩子脚本与 CLI，夹具落在 `.tmp/hooktests/`（故意不删） | **不读** `.agents/guardrails.json`，**不过宿主派发** |
 
-2026-12-06 实跑基线：validate 三个包全过；contract-check 源码与已装目录均 372 项 0 不符；test-hooks 26/26。**数字会变，别抄进结论**（README / HANDOFF 里写的「21 项断言」已过期）。
+2026-12-06 实跑基线：validate 四个包全过；contract-check 源码与已装目录均 445 项 0 不符；test-hooks 28/28。**数字会变，别抄进结论**（README 已同步为这一轮实跑值；HANDOFF 与冷层历史段落里的旧数字是当时记录，按本仓惯例不改）。
 
 已知偏差，别当契约：
 

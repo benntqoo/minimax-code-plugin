@@ -16,7 +16,19 @@
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。 |
 | ⏳ | 钩子运行时行为的完整实测 | 三个包只注册 3 类事件、5 个 handler（不是「11 个事件」）。已验：SessionStart（memory-loop 注入、pg `[entrypoints]`、**pg `session-rules.mjs` 的 `[guardrails]` 注入**，见第10段）、PreToolUse deny、Stop block + 一次性节流；分叉会话的首个回合会触发 SessionStart，但遥测不记 `source`，`fork` 与 `startup` 分不开。未验：`resume` / `clear` / `compact` 三个 source（清空、压缩、重开旧会话都是应用侧动作，需用户触发）；「skill-forge compact 分支已验过」只见于会话记忆摘要，仓库文档与遥测里没有对应记录，未复核。第4段另两项（钉住的模型不可用是否报 `MODEL_SELECTION_INVALID`、插件自带 MCP 工具在子会话是否可见）仍需临时探针包 + 用户跑 `scripts/install.ps1`。 |
 | 🟡 | `review-agents` 0.3.0 复测时两条轴报回的三条判断题 | 第7段：README 版本说明里抄了单次实测字数（与 `mcode-plugin-dev` SKILL.md「数字会变，别抄进结论」相抵）；`spec-reviewer.md` 硬上限三条与另一轴逐字重复（Duplicated Code）；`spec-reviewer.md` 要求保留组标题与第 3 条「只有发现本身」措辞上有张力。三条都是判断题，改不改待裁定；改定义要升 `version` 并由用户重装。 |
-| 🔴 | 修文档里的过期自检计数 | `README.md:32` / `README.md:66` 与 `.minimax/skills/mcode-plugin-dev/SKILL.md:68` 里抄的校验项数已过期（真值以 `node scripts/contract-check.mjs` / `node scripts/test-hooks.mjs` 实跑为准）。改法待定：改成不写数字（只给命令 + 日期）还是更新数字。 |
+
+## 2026-12-06（第11段）文档里过期的自检计数已同步为实跑值
+
+- 触发：用户要求把文档里过期的自检计数更新为当前实测值。
+- 改了什么（只改当前面向读者的两处，历史段落不动）：
+  - `README.md` 目录结构与「验证」两处：钩子直调用例「21 项断言」→「28 项断言」。
+  - `.minimax/skills/mcode-plugin-dev/SKILL.md` 的实跑基线：`validate 三个包全过` → `四个包全过`（`review-agents` 是后加的第四个包）、
+    `contract-check 372 项` → `445 项`、`test-hooks 26/26` → `28/28`；末尾那句「README / HANDOFF 里写的『21 项断言』已过期」也改掉了 ——
+    README 已同步，HANDOFF 与冷层里的旧数字是当时记录，按本仓惯例不改。
+- 实跑取值（2026-12-06，本轮）：`validate.mjs` 四个包全过；`contract-check.mjs` 源码与已装目录均 445 项 0 不符；`test-hooks.mjs` 28/28。
+- 查过但**没改**：`SKILL.md` 的「期望清单固定为三个包」与 `scripts/contract-check.mjs:33` 的注释 —— `EXPECTED` 仍是三个包，
+  `review-agents` 靠目录发现（`DISCOVERED`）顺手核对，所以那两处是准确的。
+- 活表对应行按投影规则结账入冷层。
 
 ## 2026-12-06（第10段）钩子运行时实测三连：`session-rules` 注入已验、分叉首回合触发、主 agent 自发派了插件 subagent
 

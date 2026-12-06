@@ -29,7 +29,7 @@ minimax-code-plugin\
 ├── scripts/
 │   ├── validate.mjs            静态校验（清单/JSON/图标/包体/脚本语法）
 │   ├── contract-check.mjs      宿主契约核对（对照运行时内置的权威参考逐条查）
-│   ├── test-hooks.mjs          钩子直调用例（21 项断言）
+│   ├── test-hooks.mjs          钩子直调用例（28 项断言）
 │   └── install.ps1             校验 → 复制到数据目录 → 检查无写死路径 → 复校
 ├── .minimax/skills/            项目级 skill（本项目专属做法，随仓入库）
 ├── NOTICE.md                   上游归属与移植改动清单
@@ -63,7 +63,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```powershell
 node scripts\validate.mjs        # 静态校验：清单/JSON/图标/包体上限/脚本语法
 node scripts\contract-check.mjs   # 宿主契约核对：把官方契约条款抄成可执行检查
-node scripts\test-hooks.mjs      # 钩子直调：21 项断言，不需要装插件、不需要开新会话
+node scripts\test-hooks.mjs      # 钩子直调：28 项断言，不需要装插件、不需要开新会话
 ```
 
 `validate.mjs` 的白名单是本仓自己写的假设，**「validate 通过」只等于通过了这套自检，不等于符合宿主契约**。
