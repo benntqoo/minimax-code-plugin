@@ -8,10 +8,13 @@
 //   plugin-creator/references/local-plugin-v1.md     清单字段、包体限制、路径规则
 //   plugin-creator/references/local-plugin-hooks.md  事件表、handler 字段、timeout、
 //                                                   matcher 语义、环境变量、输出形状、边界
-// 换宿主版本后请对照上面两份重新核对一次常量。
+//   plugin-creator/references/local-plugin-agents.md subagent 声明路径形制、frontmatter 契约、
+//                                                   派发名 <plugin>:<agent> 规则
+// 换宿主版本后请对照上面三份重新核对一次常量。
 //
 // 覆盖范围：清单字段与必填项、事件表、handler 字段白名单、timeout 区间、matcher 语义、
-// 包体与路径限制、handler 总数。
+// 包体与路径限制、handler 总数、subagent 声明路径形制（agents/<name>.md 平铺）、
+// 每个包至少一个有效能力（apps/mcpServers/skills/agents/hooks 不能全空）。
 // **不覆盖**（需要运行时实测或另写检查）：共享事件预算（普通事件 15 秒、SessionEnd 合计 3 秒、
 // 最多 8 个命令并发）、stdout/stderr 64 KiB 与注入文本 65536 字符与 stdin 1 MiB 的边界、
 // 各事件允许的输出形状、以及宿主是否真的提供 node 可执行文件。
@@ -50,6 +53,11 @@ const CATEGORIES = ["Office", "Studio", "Design & Sites", "Code", "Business", "S
 const NAME_RE = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/;
 const MANIFEST_FIELDS = ["schemaVersion", "name", "displayName", "version", "description", "author", "icon", "darkIcon", "category", "exampleQueries", "apps", "mcpServers", "skills", "agents", "hooks", "$schema"];
 const REQUIRED = ["schemaVersion", "name", "version", "description", "author", "icon", "category", "exampleQueries", "apps", "mcpServers", "skills"];
+
+// 清单里的数组字段可能被写坏成数字 / 对象 / 字符串。`ok()` 只记不符、不会拦下后续代码，
+// 所以遍历与计数前统一收敛成数组 —— 否则 `for (const x of v ?? [])` 遇到数字或对象会抛
+// TypeError，把整轮核对打断，后面的包与检查全都跑不到。
+const asList = (v) => (Array.isArray(v) ? v : []);
 const HANDLER_FIELDS = ["type", "command", "commandWindows", "timeout"];
 const EVENTS = {
   SessionStart: { matcherTarget: "source", values: ["startup", "resume", "clear", "compact", "fork"] },
@@ -117,9 +125,15 @@ for (const plugin of PLUGINS) {
   ok(/\.(png|jpg|jpeg|webp)$/.test(m.icon), "icon 扩展名必须是 .png/.jpg/.jpeg/.webp");
   if (m.darkIcon) ok(existsSync(join(root, m.darkIcon)), `darkIcon 文件不存在：${m.darkIcon}`);
   ok(Array.isArray(m.apps) && Array.isArray(m.mcpServers) && Array.isArray(m.skills), "apps/mcpServers/skills 必须是数组");
-  for (const s of m.skills ?? []) {
+  for (const s of asList(m.skills)) {
     ok(/^skills\/[a-z][a-z0-9_-]*\/SKILL\.md$/.test(s), `技能路径形制不对：${s}`);
     ok(existsSync(join(root, s)), `技能文件不存在：${s}`);
+  }
+  // subagent 声明：agents/<name>.md 平铺，不读嵌套目录（local-plugin-agents.md）
+  if (m.agents !== undefined) ok(Array.isArray(m.agents), "agents 必须是数组");
+  for (const a of asList(m.agents)) {
+    ok(/^agents\/[a-z][a-z0-9_-]*\.md$/.test(a), `subagent 路径形制不对：${a}`);
+    ok(existsSync(join(root, a)), `subagent 文件不存在：${a}`);
   }
 
   // 包体与路径限制
@@ -135,7 +149,8 @@ for (const plugin of PLUGINS) {
 
   // ---------- 钩子契约 ----------
   let handlers = 0;
-  for (const hp of m.hooks ?? []) {
+  if (m.hooks !== undefined) ok(Array.isArray(m.hooks), "hooks 必须是数组");
+  for (const hp of asList(m.hooks)) {
     ok(/^hooks\/[A-Za-z0-9._\/-]+\.json$/.test(hp), `hooks 路径必须是包内相对 JSON 路径：${hp}`);
     const hpAbs = join(root, hp);
     if (!existsSync(hpAbs)) {
@@ -172,7 +187,18 @@ for (const plugin of PLUGINS) {
       }
     }
   }
-  ok(handlers >= 1, "Hook-only 包至少要有一个可执行 handler");
+  // 至少要有一个有效能力。Agent-only / App-only / Skill-only 包都合法
+  // （local-plugin-agents.md：「A Plugin may contain only subagents; an Agent-only Plugin is valid」），
+  // 所以不能无条件要求每个包都有钩子 handler —— 那是把「Hook-only」的要求套到了所有包上。
+  const caps = {
+    apps: asList(m.apps).length,
+    mcpServers: asList(m.mcpServers).length,
+    skills: asList(m.skills).length,
+    agents: asList(m.agents).length,
+    hooks: asList(m.hooks).length,
+  };
+  ok(Object.values(caps).some((n) => n > 0), "没有任何有效能力（apps/mcpServers/skills/agents/hooks 全空）");
+  if (caps.hooks > 0) ok(handlers >= 1, "声明了 hooks 却没有可执行 handler");
   ok(handlers <= 64, `handler 总数 ${handlers} 超过 64`);
 
   console.log(`    handler 总数=${handlers} · 文件数=${files.length} · 包体=${(total / 1024).toFixed(0)} KiB`);

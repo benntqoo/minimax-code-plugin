@@ -16,7 +16,27 @@
 | 🟡 | `entrypoints.mjs:17` 注释里的 `v1.1.1` | 该注释指上游 ZCode 的版本；本包刚升到 1.1.1 后数字巧合，读者会误判成同一回事。改注释（写成「上游 v1.1.1」）还是保持现状，待裁定。 |
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。 |
 | ⏳ | 钩子运行时行为的完整实测 | 11 个事件里已在宿主验过 `SessionStart`（memory-loop 记忆注入、project-guardrails `[entrypoints]` 账本索引）、`PreToolUse`（deny）、`Stop`（skill-forge block + 一次性节流），其余待实测；`session-rules.mjs` 这条 SessionStart 仍未验过。 |
-| 🟡 | 判定 `mcpServers: []` 是否清空 MCP 服务器列表 | **未判定**，不得写成「已屏蔽 / 已清空服务器」（口径更正见第5段）。触发线＝用户批准把 `codegraph` 置回 `enabled=true`（注册项与 stdio 参数仍在，未删），并开一个父会话 `tool_search` 能看到 `mcp__codegraph__codegraph_explore` 的新会话，再派 `zz-probe` / `zz-nomcp-probe` 各做三次枚举、用 `session_messages` 核真实返回。 |
+| 🟡 | 判定 `mcpServers: []` 是否清空 MCP 服务器列表 | **未判定**，不得写成「已屏蔽 / 已清空服务器」（口径更正见第5段）。触发线＝用户批准把 `codegraph` 置回 `enabled=true`（注册项与 stdio 参数仍在，未删），并开一个父会话 `tool_search` 能看到 `mcp__codegraph__codegraph_explore` 的新会话，再派带 `mcpServers: []` 的 `review-agents:standards-reviewer` 做三次枚举（`namespace:"mcp"`、`namespace:"mcp__codegraph"`、`query:"codegraph"`）、用 `session_messages` 核真实返回；派发提示词要明确要求它枚举（定义里让它别找工具）。原探针包 `zz-probe` 已删除，不要再派。 |
+| 🔴 | 决定 `review-agents` 的 400 字输出上限怎么处理 | 第6段宿主实测：两条轴的回复都明显超出定义里的「总长 400 字以内」。选项＝放宽上限 / 改成更硬的收束（如「最多 N 条、每条一行」）/ 在派发提示词里加约束。改定义要升 `version` 并由用户重装。 |
+
+## 2026-12-06（第6段）review-agents 首次宿主实测 — 模型与工具集如预期，输出超 400 字上限
+
+- 触发：正式包 `review-agents` v0.1.0 装好后，在本会话显式派两个 reviewer 审 `scripts/contract-check.mjs` 的未提交改动。
+  派发时**不传** `model` 参数 —— 验的就是定义文件里那几行。
+- 前置：已装副本与源码逐文件 SHA256 一致；对已装目录跑 `node scripts/contract-check.mjs "<DataDir>\plugins"` 全绿（数字以实跑为准）。
+- **模型与档位生效**：两个子会话 `session_get` 元数据都是 `effective_model=minimax/MiniMax-M4`、`thinking.effort=high`
+  —— frontmatter 钉 `model`、以及「`effort` 只随 `model` 生效」这两条在正式包上再次成立（探针阶段的结论见第4段）。
+- **只读工具集如预期**：`session_messages(include_tool_outputs: true)` 核真实调用 —— Standards 轴 `bash`(git diff)×1 / `glob`×3 / `read`×2，
+  Spec 轴 `bash`×1 / `glob`×1 / `read`×1 / `grep`×1；全程没有 `write` / `edit` / `task`。显式 `tools` 白名单按定义生效。
+- **输出超了定义里的 400 字上限**：两条轴的回复都明显超出（Standards 那条含 4 个发现、每个都带代码块）。
+  定义写了「总长 400 字以内」但没守住，怎么处理见活表。
+- **`mcpServers` 这轮没验到**：两个子会话都没调用 `tool_search` / `mcp_invoke`（派发提示词里让它们别找工具），
+  所以 `mcpServers: []` 在正式包上的实际表现没有新信息；「是否清空 MCP 服务器列表」仍未判定，活表那行继续挂着。
+- 评审抓到的真 bug 已修：`contract-check.mjs` 三处 `for (const x of m.xxx ?? [])`（skills / agents / hooks）
+  在清单数组字段被写坏成数字或对象时会抛 TypeError 打断整轮核对 —— `ok()` 只记不符、拦不住后续代码。
+  已统一收敛成 `asList()`，并补 `hooks 必须是数组`；用故意写坏的清单（`.tmp/malformed/` 夹具，未固化进 `test-hooks.mjs`）
+  实测不再崩溃、后续包继续核到。文件头补了第三份契约来源 `local-plugin-agents.md` 与覆盖范围两项。
+- 未做：边界用例（缺 diff 命令 / 缺规格 / 要求它写文件 / 要求它再派子 agent）这轮没跑。
 
 ## 2026-12-06（第5段）codegraph 索引已建并实测，临时 MCP 服务器已停用 — 未提交
 

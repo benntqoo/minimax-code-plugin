@@ -1,0 +1,62 @@
+# review-agents
+
+两个只读代码评审 subagent，做成 **Agent-only** 插件包（没有 skills / hooks / MCP / App）。
+移植自上游 `zcode-plugin` 的 `subagents/standards-reviewer.md` 与 `subagents/spec-reviewer.md`，
+定义方式按 MiniMax Code 宿主 3.1.24 的实测结果改过，不是照抄。
+
+## 两个 agent
+
+| agent | 派发名 | 只回答 |
+|---|---|---|
+| standards-reviewer | `review-agents:standards-reviewer` | 这段代码写得不合规矩的地方在哪（仓库成文规范 + Fowler 坏味道基线） |
+| spec-reviewer | `review-agents:spec-reviewer` | 这段代码有没有照规格做（缺失 / 多做 / 做错） |
+
+两条轴成对并行派发，各回 400 字以内；都不改文件、不提交。
+
+## 怎么派发
+
+必须**显式点名** —— 用 `task` 工具，`agent_name` 填上表的派发名：
+
+```
+task agent_name="review-agents:standards-reviewer"
+     prompt="diff 命令：git diff <定点>...HEAD；提交列表：…；规范来源：…"
+```
+
+派发消息里要给出 diff 命令、提交列表，以及规范来源清单（standards 轴）或规格（spec 轴）。
+缺 diff 命令时 agent 只回一句「无法评审：缺 diff 命令」，不会自己猜定点。
+
+**不要指望主 agent 自发派它们**：探针实测三轮十次派发全部是显式点名，主 agent 自发派插件 subagent 一次都没出现
+（上游 ZCode 实测同样是 0 次）。要让它们真被用上，得在项目规则里点名。
+
+## 定义里的取舍（都来自实测）
+
+| 字段 | 取值 | 为什么 |
+|---|---|---|
+| `model` | `minimax/MiniMax-M4` | 省略 `model` 时子会话落到 `minimax/MiniMax-M3.1-Flash`，父会话是 M4 也不继承 —— 与契约写的「省略则继承父会话模型」不符。评审类角色质量敏感，所以钉住。 |
+| `effort` | `high` | `effort` 只在与 `model` 同写时生效（实测 `thinking.effort=high`）；只写 `effort` 会被忽略。 |
+| `tools` | `read` / `grep` / `glob` / `bash` | 显式白名单：白名单模式下子会话拿不到 `task`（不能再派）。**不要改成继承模式** —— 不写 `tools` 时继承集合里有 `task` 和 `website_deploy`。`bash` 是为了跑 `git diff`，只读靠提示词约束。 |
+| `mcpServers` | `[]` | 契约说 `[]` 关闭 MCP。**注意**：实测它去不掉宿主恒定追加的 `tool_search` / `mcp_invoke` 两个工具；它是否清空 MCP 服务器列表**至今未能判定**，不要当成「已封死 MCP」。 |
+| `disallowedTools` | 不写 | 实测在显式写了 `tools` 时它是空操作，写了反而误导。 |
+
+## 已知限制
+
+- **只读靠提示词 + 权限审批，不是定义层封死。** `tools` 只挡原生写工具（这里没给 `write` / `edit`），
+  但给了 `bash`；`tool_search` / `mcp_invoke` 是宿主恒定追加的，去不掉。
+- **钉住的模型不可用时会怎样没验过。** 契约写的是报 `MODEL_SELECTION_INVALID` 且不回退父模型，本机未实测。
+- **两套校验都不校验 subagent frontmatter**（`validate.mjs` 与 `contract-check.mjs` 只查清单引用的文件存在）。
+  改 frontmatter 后要对照宿主 `plugin-creator` 的 `local-plugin-agents.md` 手工逐条核。
+- **需要支持插件 subagent 的宿主版本。** 没有 tolerant 解析的老客户端遇到 `agents` 字段会整包 `MANIFEST_SCHEMA_INVALID`。
+
+## 安装与校验
+
+1. 改完跑**整仓**校验（不能只 `--dir`，`install.ps1` 任一包失败即中止）：
+   `node scripts/validate.mjs`、`node scripts/contract-check.mjs`
+2. **由用户在自己终端跑** `powershell -ExecutionPolicy Bypass -File D:\Code\minimax-code-plugin\scripts\install.ps1`
+   （Agent 会话被运行时安全策略拦住）。脚本遍历 `plugins/` 下所有目录，新包自动安装。
+3. **开新会话**，在 `Settings → Plugins → Local` 确认 `review-agents` 出现且没有扫描诊断。
+4. 宿主实测：显式派一次两个 agent，用 `session_get` 核模型与档位，
+   用 `session_messages(include_tool_outputs: true)` 核真实工具调用（探针自报不可信）。
+
+## 版本
+
+- 0.1.0 初版：两个 reviewer，定义方式按宿主实测结果定。
