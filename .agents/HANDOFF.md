@@ -17,7 +17,26 @@
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。 |
 | ⏳ | 钩子运行时行为的完整实测 | 11 个事件里已在宿主验过 `SessionStart`（memory-loop 记忆注入、project-guardrails `[entrypoints]` 账本索引）、`PreToolUse`（deny）、`Stop`（skill-forge block + 一次性节流），其余待实测；`session-rules.mjs` 这条 SessionStart 仍未验过。 |
 | 🟡 | 判定 `mcpServers: []` 是否清空 MCP 服务器列表 | **未判定**，不得写成「已屏蔽 / 已清空服务器」（口径更正见第5段）。触发线＝用户批准把 `codegraph` 置回 `enabled=true`（注册项与 stdio 参数仍在，未删），并开一个父会话 `tool_search` 能看到 `mcp__codegraph__codegraph_explore` 的新会话，再派带 `mcpServers: []` 的 `review-agents:standards-reviewer` 做三次枚举（`namespace:"mcp"`、`namespace:"mcp__codegraph"`、`query:"codegraph"`）、用 `session_messages` 核真实返回；派发提示词要明确要求它枚举（定义里让它别找工具）。原探针包 `zz-probe` 已删除，不要再派。 |
-| 🔴 | 决定 `review-agents` 的 400 字输出上限怎么处理 | 第6段宿主实测：两条轴的回复都明显超出定义里的「总长 400 字以内」。选项＝放宽上限 / 改成更硬的收束（如「最多 N 条、每条一行」）/ 在派发提示词里加约束。改定义要升 `version` 并由用户重装。 |
+| 🟡 | `review-agents` 0.3.0 复测时两条轴报回的三条判断题 | 第7段：README 版本说明里抄了单次实测字数（与 `mcode-plugin-dev` SKILL.md「数字会变，别抄进结论」相抵）；`spec-reviewer.md` 硬上限三条与另一轴逐字重复（Duplicated Code）；`spec-reviewer.md` 要求保留组标题与第 3 条「只有发现本身」措辞上有张力。三条都是判断题，改不改待裁定；改定义要升 `version` 并由用户重装。 |
+
+## 2026-12-06（第7段）review-agents 0.3.0 复测 — 400 字上限两条轴都守住
+
+- 触发：用户重装 0.3.0 后要求开新会话复测。新会话 `mvs_74ba7dd274be4a90bd30cbd85f9afffa` 并行派两个 reviewer（**不传** `model`），
+  孙会话 `mvs_c62b8b3e4bcc42aab13ba0993072d45e`（Standards）/ `mvs_99ef3126451c433392e8c90138fc8880`（Spec）。
+- 0.3.0 改了什么：「不写过程说明」并进第三条硬约束（仍是三条）；字数口径写明含标点 / `文件:行` / 组标题 / 空行；
+  自检改成「数一遍 → 删 → 再数一遍」；Spec 轴补「没有发现的组只写『无』」；frontmatter `description` 与 README 同步。
+- 核验方式（探针自报不可信，一律自己核）：`session_get` 核模型与档位；`session_messages(include_tool_outputs: true)` 核真实工具调用与最终回复原文；
+  两条原文落 `.tmp/retest030-standards.txt` / `.tmp/retest030-spec.txt`，用 `node` 计字数与代码块标记数。
+- **结论：三条硬约束全部守住。** 两个孙会话都是 `effective_model=minimax/MiniMax-M4` + `thinking.effort=high`；
+  真实工具调用只有 `read` / `grep` / `glob` / `bash`，全程无 `write` / `edit` / `task`；
+  Standards 254 字 / 3 条、Spec 166 字 / 1 条，代码块标记 0 个，每条一行，结尾没有过程说明段。
+- 已装副本核实：`<DataDir>/plugins/review-agents` 的 `plugin.json` 为 `0.3.0`，两份定义的第 3 条硬约束都含「不写过程说明」，与源码一致
+  —— 这次实测跑的是已装的 0.3.0，不是工作区源码。
+- **证据强度有限，别当定论**：每条轴只跑 1 次，diff 只有 42 行改动；Spec 那次的派发提示词里重述了 400 字上限，
+  Standards 那次没有 —— 所以 Spec 的 166 字可能部分来自提示词，Standards 在提示词没重述的情况下仍守住，是更硬的那份证据。
+- 两条轴报回的发现都是判断题，本轮**未改任何文件**，已入活表待裁定（Spec 轴那条「规格未提版本号与变更记录」是派发规格本身漏了升版本要求，
+  而宿主契约要求内容变了必须升版本 —— 不算真问题）。
+- 未做：边界用例（缺 diff 命令 / 缺规格 / 要求它写文件 / 要求它再派子 agent）仍未跑。
 
 ## 2026-12-06（第6段）review-agents 首次宿主实测 — 模型与工具集如预期，输出超 400 字上限
 
