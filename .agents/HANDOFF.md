@@ -14,7 +14,32 @@
 | 状态 | 事项 | 备注 |
 |---|---|---|
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。 |
-| ⏳ | 钩子运行时行为的完整实测 | 三个包只注册 3 类事件、5 个 handler（不是「11 个事件」）。已验：SessionStart（memory-loop 注入、pg `[entrypoints]`、**pg `session-rules.mjs` 的 `[guardrails]` 注入**，见第10段）、PreToolUse deny、Stop block + 一次性节流；分叉会话的首个回合会触发 SessionStart，但遥测不记 `source`，`fork` 与 `startup` 分不开。未验：`resume` / `clear` / `compact` 三个 source（清空、压缩、重开旧会话都是应用侧动作，需用户触发）；「skill-forge compact 分支已验过」只见于会话记忆摘要，仓库文档与遥测里没有对应记录，未复核。第4段另两项（钉住的模型不可用是否报 `MODEL_SELECTION_INVALID`、插件自带 MCP 工具在子会话是否可见）仍需临时探针包 + 用户跑 `scripts/install.ps1`。 |
+| ⏳ | 钩子运行时行为的完整实测 | 三个包只注册 3 类事件、5 个 handler（不是「11 个事件」）。已验：SessionStart（memory-loop 注入、pg `[entrypoints]`、**pg `session-rules.mjs` 的 `[guardrails]` 注入**，见第10段）、PreToolUse deny、Stop block + 一次性节流；**skill-forge 的 SessionStart 也在本会话压缩后观察到**（本轮开场注入块 + 时间吻合的遥测行，见第13段）。分叉会话的首个回合会触发 SessionStart，但遥测不记 `source`，`fork` 与 `startup` 分不开。**`resume` / `clear` 按契约判定不实测**（见第13段：这两个 source 只能由 TUI 的 `/resume`、`/clear` 产生，而本会话 shell 里查不到 TUI）。第4段另两项（钉住的模型不可用是否报 `MODEL_SELECTION_INVALID`、插件自带 MCP 工具在子会话是否可见）仍需临时探针包 + 用户跑 `scripts/install.ps1`。 |
+
+## 2026-12-06（第13段）`resume` / `clear` 按契约判定不实测，活表该行收窄
+
+- 触发：用户问「resume 与 clear 是什么指令，我只能看到 compact」，随后裁定这两个 source **不实测**、按契约收窄账本。
+- 口径（读契约文档，不是实测）：`source` 不是用户输入的指令，而是宿主填进 `SessionStart` 输入的字段，说明这次钩子会话**为什么开始**；
+  `matcher` 可以按它过滤。取值 `startup` / `resume` / `clear` / `compact` / `fork`，插件激活也报 `startup`
+  （`.builtin-skills/plugin-creator/references/local-plugin-hooks.md:68`）。同文件 :86-90 写明 `SessionEnd` 触发于 TUI 的
+  `/new`、`/clear`、`/resume`、`/fork`（离开旧会话时），以及 Desktop 归档、登出、30 分钟空闲；Desktop 侧栏切换本身既不开始也不结束钩子会话。
+- **在本会话的 shell 里查不到 TUI**，所以 `clear` / `resume` 在这里触发不了：`Get-Command mcode`、`where.exe mcode`（exit 1）、scoop shims、
+  WinGet Links 均无；安装目录 `D:\IDE\MinimaxCode\MiniMax Code` 只有 Electron Desktop（`MiniMax Code.exe` + `app.asar`）；
+  全局 npm 包里也没有 mcode。要实测得先装 CLI/TUI。**限制**：这些是在 Agent 的非交互 PowerShell 里查的，用户自己终端的 PATH 可能不同，
+  判定前可在自己的终端复核一次 `where.exe mcode`。
+- 顺带观察到 **compact 臂**：本会话被压缩后，本轮开场直接收到 `[skill-forge]` / `[memory-loop]` / `[entrypoints]` 三段注入 ——
+  这是本会话自己的上下文，不依赖遥测。skill-forge 的 matcher 只有 `compact|clear`（`plugins/skill-forge/hooks/hooks.json:5`），
+  它在一次压缩之后触发，所以记为 **compact 臂已观察到**；`compact` 这个取值是由「matcher 只收 compact|clear + 本会话刚被压缩 +
+  本机查不到 TUI」推出来的，遥测本身不记 `source`。
+  旁证：三个包的遥测在 2026-12-06T16:07:35Z 各有一条 SessionStart —— skill-forge `context`（:35.686）、pg `pass no_context` +
+  `context`（:35.692 / :35.694）、memory-loop `context`（:35.693），时间与本轮开场吻合；但遥测**不记 `session_id`**，
+  单看这几行不能证明是本会话，只能当旁证。
+- 对我们的影响：pg 与 memory-loop 的 matcher 是 `startup|resume|clear|compact|fork`，脚本**刻意不按 source 分流**
+  （`plugins/project-guardrails/hooks/lib/entrypoints.mjs:25-27`）；skill-forge 只收 `compact|clear`，
+  所以 `clear` 是它唯一没验过的臂，而 `resume` 对三个包都没有行为差异（skill-forge 本来就不收它）。
+- 仍未决：`fork` 与 `startup` 分不开（要区分得临时把 `source` 写进遥测 = 改源码 + 用户重装）；第4段另两项仍需临时探针包 + 用户跑 `scripts/install.ps1`。
+- 第10段那句「未验：`resume` / `clear` / `compact` 三个 source」按本仓惯例不改，以本段为准。
+- 本段只改 `.agents/HANDOFF.md`（不是包内容）：四个包的 `version` 不用升，不用重装。
 
 ## 2026-12-06（第12段）review-agents 三条判断题已裁定，包升 0.3.3
 
