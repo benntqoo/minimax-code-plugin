@@ -16,8 +16,27 @@
 | 🟡 | `entrypoints.mjs:17` 注释里的 `v1.1.1` | 该注释指上游 ZCode 的版本；本包刚升到 1.1.1 后数字巧合，读者会误判成同一回事。改注释（写成「上游 v1.1.1」）还是保持现状，待裁定。 |
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。 |
 | ⏳ | 钩子运行时行为的完整实测 | 11 个事件里已在宿主验过 `SessionStart`（memory-loop 记忆注入、project-guardrails `[entrypoints]` 账本索引）、`PreToolUse`（deny）、`Stop`（skill-forge block + 一次性节流），其余待实测；`session-rules.mjs` 这条 SessionStart 仍未验过。 |
-| 🟡 | 判定 `mcpServers: []` 是否清空 MCP 服务器列表 | **未判定**，不得写成「已屏蔽 / 已清空服务器」（口径更正见第5段）。触发线＝用户批准把 `codegraph` 置回 `enabled=true`（注册项与 stdio 参数仍在，未删），并开一个父会话 `tool_search` 能看到 `mcp__codegraph__codegraph_explore` 的新会话，再派带 `mcpServers: []` 的 `review-agents:standards-reviewer` 做三次枚举（`namespace:"mcp"`、`namespace:"mcp__codegraph"`、`query:"codegraph"`）、用 `session_messages` 核真实返回；派发提示词要明确要求它枚举（定义里让它别找工具）。原探针包 `zz-probe` 已删除，不要再派。 |
 | 🟡 | `review-agents` 0.3.0 复测时两条轴报回的三条判断题 | 第7段：README 版本说明里抄了单次实测字数（与 `mcode-plugin-dev` SKILL.md「数字会变，别抄进结论」相抵）；`spec-reviewer.md` 硬上限三条与另一轴逐字重复（Duplicated Code）；`spec-reviewer.md` 要求保留组标题与第 3 条「只有发现本身」措辞上有张力。三条都是判断题，改不改待裁定；改定义要升 `version` 并由用户重装。 |
+| 🟡 | `review-agents` README 里 `mcpServers` 那行口径已过期 | 第8段已判定 `mcpServers: []` 生效；README 与两份定义里「至今未能判定 / 不要当成已封死 MCP」的写法该更新。改包内容要升 `version` 并由用户重装。 |
+
+## 2026-12-06（第8段）`mcpServers: []` 已判定生效 — 三臂实验 + 一条口径更正
+
+- 触发：用户要实测 `mcpServers: []` 是否清空子会话的 MCP 列表并结账。前置：用户批准把 `codegraph` 置回 `enabled=true`
+  （**并选择一直保留**，注册项与 stdio 参数未动），再开新会话 `mvs_d239701f563046578c0dbe5570024299` 派三臂，提示词一字不差、不传 `model`。
+- 三臂：`review-agents:standards-reviewer`（显式 `tools` 白名单 + `mcpServers: []`）／内置 `explore`（不写 `mcpServers`）／
+  临时自定义 Agent `zz-mcp-probe`（`agent_create` **不支持** `tools` / `mcpServers` 字段，只能全继承；测完已删）。
+- 父会话基线：`tool_search` 的 `namespace:"mcp__codegraph"` 与 `query:"codegraph"` 都是 total=0，但工具列表里直接注入了
+  `mcp__codegraph__codegraph_explore`，实际调用成功（返回 `scripts/test-hooks.mjs` 的真实源码）。
+- **结论：`mcpServers: []` 生效。** 带 `mcpServers: []` 的 standards-reviewer 工具列表里没有任何 `mcp__codegraph__*`；
+  不写 `mcpServers` 的 explore 与 zz-mcp-probe 都拿到了 `mcp__codegraph__codegraph_explore`。
+  独立核验（不靠自报）：让那个子会话真去 `mcp_invoke` 一次 `mcp__codegraph__codegraph_explore`，宿主返回 `Unknown tool_name`。
+- 残留局限：带 `mcpServers: []` 的那一臂同时带显式 `tools` 白名单，本轮没有「显式 `tools` + 不写 `mcpServers`」这一臂，
+  两个字段的作用无法纯经验地分开；按契约原文（`tools` 不限制 `mcp__*` 工具，MCP 工具由 `mcpServers` 选）＋白名单实测没去掉
+  `tool_search` / `mcp_invoke`，归因到 `mcpServers: []`。要彻底分离得做临时插件包（需用户跑 `install.ps1`），本轮没做。
+- **口径更正（此前各段别再照抄）**：`tool_search` 根本不索引 MCP 服务器工具 —— `namespace:"mcp__codegraph"` 与 `query:"codegraph"`
+  一律 total=0，哪怕工具已经注入父会话和继承臂。所以早期探针记的「子会话按需工具目录为空（6 次查询全 total=0）」**不能**当作
+  MCP 被屏蔽的证据；判定 MCP 可见性只能看工具列表里有没有 `mcp__<server>__*`，或让它真调一次看宿主是否报 `Unknown tool_name`。
+- `mcpServers: []` 仍然去不掉宿主恒定追加的 `tool_search` / `mcp_invoke`（与探针阶段一致）。
 
 ## 2026-12-06（第7段）review-agents 0.3.0 复测 — 400 字上限两条轴都守住
 
