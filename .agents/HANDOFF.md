@@ -15,7 +15,7 @@
 |---|---|---|
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。 |
 | ⏳ | 钩子运行时行为的完整实测 | 三个包只注册 3 类事件、5 个 handler（不是「11 个事件」）。已验：SessionStart（memory-loop 注入、pg `[entrypoints]`、**pg `session-rules.mjs` 的 `[guardrails]` 注入**，见第10段）、PreToolUse deny、Stop block + 一次性节流；分叉会话的首个回合会触发 SessionStart，但遥测不记 `source`，`fork` 与 `startup` 分不开。未验：`resume` / `clear` / `compact` 三个 source（清空、压缩、重开旧会话都是应用侧动作，需用户触发）；「skill-forge compact 分支已验过」只见于会话记忆摘要，仓库文档与遥测里没有对应记录，未复核。第4段另两项（钉住的模型不可用是否报 `MODEL_SELECTION_INVALID`、插件自带 MCP 工具在子会话是否可见）仍需临时探针包 + 用户跑 `scripts/install.ps1`。 |
-| 🟡 | `review-agents` README「主 agent 自发派插件 subagent 一次都没出现」已被一次实测推翻 | 第10段：新会话的提示词只要求评审最近一次提交（不含 review-agents / 插件 / subagent / 派 这类词），主 agent 自己并行派了 `review-agents:standards-reviewer` 与 `review-agents:spec-reviewer`。`plugins/review-agents/README.md:29-30` 与本文件第4段同一句要改；1 次只是反例，不足以改成「会自发派」。改 README 要升 `version` 并由用户重装。 |
+| 🟡 | `review-agents` 0.3.2 重装 | 第10段实测推翻了 README「主 agent 自发派插件 subagent 一次都没出现」；源码已按实测更正（`README.md` 的「必须显式点名」与「一次都没出现」两处 + 版本段）并把 `version` 升到 0.3.2，见第10段补记1。**未重装** —— 已装副本仍是 0.3.1，需用户在自己终端跑 `scripts/install.ps1`，装完核验已装 `plugin.json` 的 `version`。 |
 | 🟡 | `review-agents` 0.3.0 复测时两条轴报回的三条判断题 | 第7段：README 版本说明里抄了单次实测字数（与 `mcode-plugin-dev` SKILL.md「数字会变，别抄进结论」相抵）；`spec-reviewer.md` 硬上限三条与另一轴逐字重复（Duplicated Code）；`spec-reviewer.md` 要求保留组标题与第 3 条「只有发现本身」措辞上有张力。三条都是判断题，改不改待裁定；改定义要升 `version` 并由用户重装。 |
 | 🔴 | 修文档里的过期自检计数 | `README.md:32` / `README.md:66` 与 `.minimax/skills/mcode-plugin-dev/SKILL.md:68` 里抄的校验项数已过期（真值以 `node scripts/contract-check.mjs` / `node scripts/test-hooks.mjs` 实跑为准）。改法待定：改成不写数字（只给命令 + 日期）还是更新数字。 |
 
@@ -54,6 +54,17 @@
   第9段尾句与上一行重复，且「不需要宿主实测」与同条里已做 `plugin_list` 核验字面有张力；冷层行里的「0 处不一致」是会变的数字；
   另 `.agents/HANDOFF.md` 第9段开头仍按「第 4 行」指代一个已删的活表行。本轮**未改这些文件**，待用户裁定。
 - 遗留：`.tmp/guardrails-probe/` 留在盘上（gitignored，`git check-ignore` 命中）；三个探针会话未归档。
+
+### 补记1：README 的「自发派一次都没出现」已按实测更正，包升 0.3.2
+
+- 触发：用户要求把本段那条反例落到 `review-agents` 的 README。
+- 改了什么（只改文档与版本号，两份 agent 定义未改）：
+  - `plugins/review-agents/README.md`：「必须**显式点名**」改成「显式点名最可靠」（同一轮实测里主 agent 没被点名也派了）；
+    「主 agent 自发派插件 subagent 一次都没出现」改成「有可能自发派，但不可靠」—— 保留早期三轮十次全显式点名与上游 ZCode 0 次的记录，
+    加上 2026-12-06 那次反例，并写明只验过 1 次 / 1 个提示词 / 1 个仓库，**不能当成「会自发派」**，要稳定用上仍应点名。
+  - 「版本」段加 0.3.2 条目；`.minimax-plugin/plugin.json` 的 `version` 0.3.1 → 0.3.2。
+- 活表对应行改写成「`review-agents` 0.3.2 重装」—— 已装副本仍是 0.3.1，重装要用户在自己终端跑 `scripts/install.ps1`。
+- 本段末尾「本轮未改这些文件」指的是对 `d506df5` / `975294d` 那 6 条判断题，仍然未改。
 
 ## 2026-12-06（第9段）review-agents 0.3.1 — README 的 `mcpServers` 口径已更正
 

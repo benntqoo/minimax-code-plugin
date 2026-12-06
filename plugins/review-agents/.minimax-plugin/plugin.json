@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "review-agents",
   "displayName": "Review Agents（双轴代码评审）",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "两个只读代码评审 subagent：standards-reviewer 按仓库规范与坏味道基线审 diff，spec-reviewer 对照原始规格找缺失、多做与做错。Agent-only 包，需要宿主支持插件 subagent。",
   "author": "Jrtou",
   "icon": "icon.png",

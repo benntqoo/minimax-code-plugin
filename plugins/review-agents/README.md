@@ -16,7 +16,7 @@
 
 ## 怎么派发
 
-必须**显式点名** —— 用 `task` 工具，`agent_name` 填上表的派发名：
+**显式点名最可靠** —— 用 `task` 工具，`agent_name` 填上表的派发名（实测也出现过主 agent 自发派的情况，见本节末尾）：
 
 ```
 task agent_name="review-agents:standards-reviewer"
@@ -26,8 +26,11 @@ task agent_name="review-agents:standards-reviewer"
 派发消息里要给出 diff 命令、提交列表，以及规范来源清单（standards 轴）或规格（spec 轴）。
 缺 diff 命令时 agent 只回一句「无法评审：缺 diff 命令」，不会自己猜定点。
 
-**不要指望主 agent 自发派它们**：探针实测三轮十次派发全部是显式点名，主 agent 自发派插件 subagent 一次都没出现
-（上游 ZCode 实测同样是 0 次）。要让它们真被用上，得在项目规则里点名。
+**主 agent 有可能自发派它们，但不可靠**：早期探针三轮十次派发全部是显式点名，自发派一次都没出现
+（上游 ZCode 实测同样是 0 次）。2026-12-06 复测出现了一次反例 —— 新会话的提示词只要求「审一下最近一次提交有没有问题」
+（不含 review-agents / 插件 / subagent / 派 这类词），主 agent 自己并行派了 `review-agents:standards-reviewer`
+与 `review-agents:spec-reviewer`。只验过 1 次、1 个提示词、1 个仓库，所以**不能当成「会自发派」**；
+要稳定用上它们，仍应在项目规则或派发消息里点名。
 
 ## 定义里的取舍（都来自实测）
 
@@ -68,3 +71,6 @@ task agent_name="review-agents:standards-reviewer"
   起因是 0.2.0 复测：Standards 385 字守住，Spec 458 字超限 —— 两条都还在结尾写了一段「查了哪些文件 / 怎么核对的」说明。
 - 0.3.1 口径更正：`mcpServers: []` 已实测判定生效（三臂实验，见上表），0.3.0 及以前写的
   「是否清空 MCP 服务器列表至今未能判定」已过期。只改文档，没有改两份 agent 定义。
+- 0.3.2 口径更正：「主 agent 自发派插件 subagent 一次都没出现」已过期 —— 2026-12-06 复测出现一次反例
+  （提示词不提这两个 agent，主 agent 自己并行派了两条轴）。1 次只是反例，不等于「会自发派」，所以本节仍建议显式点名。
+  只改文档，没有改两份 agent 定义。
