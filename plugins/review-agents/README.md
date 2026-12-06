@@ -36,13 +36,14 @@ task agent_name="review-agents:standards-reviewer"
 | `model` | `minimax/MiniMax-M4` | 省略 `model` 时子会话落到 `minimax/MiniMax-M3.1-Flash`，父会话是 M4 也不继承 —— 与契约写的「省略则继承父会话模型」不符。评审类角色质量敏感，所以钉住。 |
 | `effort` | `high` | `effort` 只在与 `model` 同写时生效（实测 `thinking.effort=high`）；只写 `effort` 会被忽略。 |
 | `tools` | `read` / `grep` / `glob` / `bash` | 显式白名单：白名单模式下子会话拿不到 `task`（不能再派）。**不要改成继承模式** —— 不写 `tools` 时继承集合里有 `task` 和 `website_deploy`。`bash` 是为了跑 `git diff`，只读靠提示词约束。 |
-| `mcpServers` | `[]` | 契约说 `[]` 关闭 MCP。**注意**：实测它去不掉宿主恒定追加的 `tool_search` / `mcp_invoke` 两个工具；它是否清空 MCP 服务器列表**至今未能判定**，不要当成「已封死 MCP」。 |
+| `mcpServers` | `[]` | 契约说 `[]` 关闭 MCP。**实测已判定生效**：带 `mcpServers: []` 的子会话工具表里没有任何 `mcp__<服务器>__*`，真调一次 `mcp_invoke` 宿主报 `Unknown tool_name`；不写该字段的两个对照臂都拿到了 `mcp__codegraph__codegraph_explore`。**注意**：它去不掉宿主恒定追加的 `tool_search` / `mcp_invoke` 两个工具本身；本轮那一臂同时写了显式 `tools` 白名单，两个字段的作用没有纯经验地分开（归因依据是契约原文 + 白名单实测没去掉那两个工具）；只验过 1 个服务器、1 轮。 |
 | `disallowedTools` | 不写 | 实测在显式写了 `tools` 时它是空操作，写了反而误导。 |
 
 ## 已知限制
 
 - **只读靠提示词 + 权限审批，不是定义层封死。** `tools` 只挡原生写工具（这里没给 `write` / `edit`），
-  但给了 `bash`；`tool_search` / `mcp_invoke` 是宿主恒定追加的，去不掉。
+  但给了 `bash`；`tool_search` / `mcp_invoke` 是宿主恒定追加的，去不掉 —— 不过 MCP 服务器本身已判定被
+  `mcpServers: []` 清空（归因限制见上表），`mcp_invoke` 去调 MCP 服务器工具时宿主会报 `Unknown tool_name`。
 - **钉住的模型不可用时会怎样没验过。** 契约写的是报 `MODEL_SELECTION_INVALID` 且不回退父模型，本机未实测。
 - **两套校验都不校验 subagent frontmatter**（`validate.mjs` 与 `contract-check.mjs` 只查清单引用的文件存在）。
   改 frontmatter 后要对照宿主 `plugin-creator` 的 `local-plugin-agents.md` 手工逐条核。
@@ -65,3 +66,5 @@ task agent_name="review-agents:standards-reviewer"
   起因是 0.1.0 宿主实测两条轴的回复都明显超出「400 字以内」。
 - 0.3.0 把「不写过程说明」并进第三条硬约束（原来只是正文里的一句嘱咐，模型没当硬规则）。
   起因是 0.2.0 复测：Standards 385 字守住，Spec 458 字超限 —— 两条都还在结尾写了一段「查了哪些文件 / 怎么核对的」说明。
+- 0.3.1 口径更正：`mcpServers: []` 已实测判定生效（三臂实验，见上表），0.3.0 及以前写的
+  「是否清空 MCP 服务器列表至今未能判定」已过期。只改文档，没有改两份 agent 定义。

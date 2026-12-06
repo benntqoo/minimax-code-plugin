@@ -16,7 +16,26 @@
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。 |
 | ⏳ | 钩子运行时行为的完整实测 | 11 个事件里已在宿主验过 `SessionStart`（memory-loop 记忆注入、project-guardrails `[entrypoints]` 账本索引）、`PreToolUse`（deny）、`Stop`（skill-forge block + 一次性节流），其余待实测；`session-rules.mjs` 这条 SessionStart 仍未验过。 |
 | 🟡 | `review-agents` 0.3.0 复测时两条轴报回的三条判断题 | 第7段：README 版本说明里抄了单次实测字数（与 `mcode-plugin-dev` SKILL.md「数字会变，别抄进结论」相抵）；`spec-reviewer.md` 硬上限三条与另一轴逐字重复（Duplicated Code）；`spec-reviewer.md` 要求保留组标题与第 3 条「只有发现本身」措辞上有张力。三条都是判断题，改不改待裁定；改定义要升 `version` 并由用户重装。 |
-| 🟡 | `review-agents` README 里 `mcpServers` 那行口径已过期 | 第8段已判定 `mcpServers: []` 生效；README 与两份定义里「至今未能判定 / 不要当成已封死 MCP」的写法该更新。改包内容要升 `version` 并由用户重装。 |
+| 🟡 | `review-agents` 0.3.1 重装 + 提交 | 源码已改完（见第9段）：README 的 `mcpServers` 口径已更正、清单升 0.3.1，三件套全绿。**未提交、未重装** —— 已装副本 `<DataDir>/plugins/review-agents` 仍是 0.3.0，与源码不一致；需用户在自己终端跑 `scripts/install.ps1`，装完核验已装 `plugin.json` 的 `version`。 |
+| 🔴 | 修文档里的过期自检计数 | `README.md:32` / `README.md:66` 与 `.minimax/skills/mcode-plugin-dev/SKILL.md:68` 里抄的校验项数已过期（真值以 `node scripts/contract-check.mjs` / `node scripts/test-hooks.mjs` 实跑为准）。改法待定：改成不写数字（只给命令 + 日期）还是更新数字。 |
+
+## 2026-12-06（第9段）review-agents 0.3.1 — README 的 `mcpServers` 口径已更正
+
+- 触发：上一轮盘点确认账本第 4 行（README 口径过期）仍未结，用户选先处理这一项。
+- 改了什么（只动文档与版本号，**两份 agent 定义未改**）：
+  - `plugins/review-agents/README.md` 的 `mcpServers` 行：删掉「至今未能判定 / 不要当成已封死 MCP」，
+    换成第8段的三臂实验结论（带 `mcpServers: []` 的臂工具表里没有 `mcp__codegraph__*`、真调 `mcp_invoke` 报
+    `Unknown tool_name`；不写该字段的两个对照臂都拿到），并保留三条限制：去不掉宿主恒定追加的
+    `tool_search` / `mcp_invoke`、该臂同时带显式 `tools` 白名单所以两个字段没有纯经验分离、只验过 1 个服务器 1 轮。
+  - 同文件「已知限制」第一条补一句：MCP 服务器本身已验到被清空，`mcp_invoke` 去调 MCP 服务器工具会被宿主拒绝。
+  - 「版本」段加 0.3.1 条目；`.minimax-plugin/plugin.json` 的 `version` 0.3.0 → 0.3.1（包内内容变了必须升版本）。
+- **账本口径更正**：原第 4 行写的是「README 与两份定义里」，实查两份 `agents/*.md` 里没有那段话
+  （只有 frontmatter 的 `mcpServers: []`，和「不要用 `tool_search` / `mcp_invoke` 找额外工具」这句 —— 后者仍准确），
+  所以只改了 README。
+- 验证：三件套实跑全绿（`node scripts/validate.mjs` / `contract-check.mjs` / `test-hooks.mjs`，2026-12-06；
+  数字以命令输出为准）。纯文档 + 版本号改动，钩子与 agent 行为无变化，不需要宿主实测。
+- 未做：**未提交、未重装** —— 已装副本仍是 0.3.0，与源码不一致；重装要用户在自己终端跑 `scripts/install.ps1`。
+  活表对应行已改写成「0.3.1 重装 + 提交」。
 
 ## 2026-12-06（第8段）`mcpServers: []` 已判定生效 — 三臂实验 + 一条口径更正
 
