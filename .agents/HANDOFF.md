@@ -14,7 +14,80 @@
 | 状态 | 事项 | 备注 |
 |---|---|---|
 | 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。 |
-| ⏳ | 钩子运行时行为的完整实测 | 三个包只注册 3 类事件、5 个 handler（不是「11 个事件」）。已验：SessionStart（memory-loop 注入、pg `[entrypoints]`、**pg `session-rules.mjs` 的 `[guardrails]` 注入**，见第10段）、PreToolUse deny、Stop block + 一次性节流；**skill-forge 的 SessionStart 也在本会话压缩后观察到**（本轮开场注入块 + 时间吻合的遥测行，见第13段）。分叉会话的首个回合会触发 SessionStart，但遥测不记 `source`，`fork` 与 `startup` 分不开。**`resume` / `clear` 按契约判定不实测**（见第13段：这两个 source 只能由 TUI 的 `/resume`、`/clear` 产生，而本会话 shell 里查不到 TUI）。第4段另两项（钉住的模型不可用是否报 `MODEL_SELECTION_INVALID`、插件自带 MCP 工具在子会话是否可见）仍需临时探针包 + 用户跑 `scripts/install.ps1`。 |
+| ⏳ | 钩子运行时行为的完整实测 | 三个包只注册 3 类事件、5 个 handler（不是「11 个事件」）。已验：SessionStart（memory-loop 注入、pg `[entrypoints]`、pg `session-rules.mjs` 的 `[guardrails]` 注入，见第10段；skill-forge 的 compact 臂见第13段）、PreToolUse deny、Stop block + 一次性节流。**`source` 已能区分**（第14段，探针包 0.4.0）：新建会话 `startup`、**Desktop 分叉是 `resume`（不是 `fork`）**、`compact` 已观察；`fork` 本轮未观测到。未验：**`clear`**（本机无 TUI，仍按契约不实测）。第4段那几项已结（第14段）：`mcpServers: []` 确实清空 MCP、插件自带 MCP 工具与 profile 的 ready 服务器在子会话都可见、`tools` 白名单不限制 MCP；模型不可用**不报 `MODEL_SELECTION_INVALID`**（派发层静默落父模型）。只剩「定义层钉坏模型的包整包不可见」的原因未取到 —— 宿主不给任何诊断，归因属推断。 |
+
+## 2026-12-07（第14段）探针包 0.4.0 实测：分叉报 `resume`、MCP 四臂判定、坏模型不报错静默落父模型
+
+- 触发：用户要求做临时探针包（升版）区分 fork/startup 并验第4段那几项，用户跑 `scripts/install.ps1` 后由本会话实测。
+- 探针（**未提交**，实测完撤）：`plugins/zz-probe` 0.4.0 —— 4 个钩子（`SessionStart` / `SessionEnd` / `SubagentStart` / `SubagentStop`，
+  **都不写 matcher**、零 stdout、只往 `PLUGIN_DATA/probe.jsonl` 追加 `source` / `reason` / `session_id` / `agent_type` / `model` 等）
+  + 自带 stdio MCP 服务器 `zz-probe-server`（只提供 `zz_probe_ping`）+ 4 个 subagent（`zz-mcp-inherit` / `zz-mcp-none` /
+  `zz-mcp-allow` / `zz-mcp-narrow`）；`plugins/zz-probe-badmodel` 0.1.0 —— 两个 frontmatter 钉不存在模型的 subagent，
+  单独成包以隔离「整包被拒」。四个正式包一个字节没动，`version` 不用升。
+- **`source` 区分（推翻第13段）**：`session_create` 新建会话 → `source=startup`；`session_fork` 分叉 + 首条消息 → **`source=resume`**（不是 `fork`）；
+  本会话在插件激活后也是 `startup`。分叉与新建都**没有**触发 `SessionEnd`。
+  → 第13段「`resume` / `clear` 只能由 TUI 产生、本机触发不了」不成立：`resume` 在 Desktop 由分叉触发，已实测。
+  `fork` 这个取值本轮没观测到，`clear` 仍未验。
+  → 对本仓：pg 与 memory-loop 的 matcher 含 `resume`，分叉后会重新注入；skill-forge 的 matcher 只有 `compact|clear`，分叉后**不**重新注入。
+- **插件自带 MCP 工具在子会话：可见且可直调**（4 个探针 + 应用日志 `agent_tool_selector_summary` 的
+  `mcp_total` / `mcp_kept` / `mcp_blocked_by_server_selector`）：
+  - 不写 `mcpServers`（继承）：2 / 2 / 0 → 直调 `mcp__zz-probe-server__zz_probe_ping` 返回 `zz-probe-pong`
+    （已用 `session_messages(include_tool_outputs)` 核真实调用，返回里带 `"server":"zz-probe-server"`、`"plugin":"zz-probe"`）。
+    四个子会话都用 `session_messages(include_tool_outputs)` 核过真实调用记录（两次 `tool_search` 0 命中，加一次直调或一次失败的 `mcp_invoke`）。
+  - `mcpServers: []`：2 / 0 / **2** → 工具表里没有 `mcp__*`，`mcp_invoke` 报 `Unknown tool_name`。
+    **第4段「`mcpServers: []` 是否清空 MCP —— 本机无法判定」现在判定为：确实清空。**
+  - `mcpServers: [zz-probe-server]`：2 / 1 / 1 → 真白名单，只留一个。
+  - `tools: [read]`（最窄）：2 / 2 / 0，`mcp_blocked_by_tools_allowlist: 0`、`tools_allowlist_scope: "native"`
+    → **`tools` 白名单不限制 MCP**。能封住 MCP 的是 `mcpServers: []`（上一条 `mcp_kept: 0`）；只写 `tools` 时
+    `tool_search` / `mcp_invoke` 两个宿主工具仍在、而且仍有可调用目标 —— 第4段「只读角色封不死 MCP」只在**不写 `mcpServers`** 时成立。
+  - 子会话 `tool_search` 目录仍全空（8 次查询 0 命中），但工具表里直接有 `mcp__*` —— 「按需目录为空」与「MCP 不可用」是两回事。
+  - 顺带（用户本轮选择不专门测 profile 那一臂，结果自带）：`mcp_server_list` 显示当前 profile 只有 `codegraph` 一个服务器且
+    `enabled: true`（2026-12-06 为同一轮验证临时注册的）；继承 / 最窄两个子会话的工具表里有 `mcp__codegraph__codegraph_explore`，
+    选择器日志 `mcp_kept: 2` → **profile 的 ready 服务器在子会话可见**。
+  - 对本仓的直接影响（已实测，不是推断）：派了一次 `review-agents:spec-reviewer`，它的选择器日志是 `tools_allowlist_size: 4` /
+    `tools_allowlist_scope: "native"` / `mcp_total: 2` / `mcp_kept: 0` / `mcp_blocked_by_server_selector: 2`
+    → 两个 reviewer 写了 `mcpServers: []`，所以它们的子会话**没有任何 MCP 工具**（含 codegraph 与插件自带服务器）。
+- **模型不可用：不报 `MODEL_SELECTION_INVALID`**
+  - 派发层 `model: "minimax/zz-no-such-model"`（provider 合法、型号不存在）→ **不报错、任务正常跑完**；应用日志
+    `Subagent model rule decision`：`task_model` 是该值、`decision: "kept"`、`reason: "task_specified_model"`，但
+    `final_model: "minimax/MiniMax-M4"`，子会话 `session_get` 的 `effective_model` 同为 M4
+    → **静默落到父模型**（不是子会话默认的 M3.1-Flash）。
+  - 派发层传**有效**模型 `minimax/MiniMax-M3.1-Flash` → 工具层拒绝：「requires an explicit thinking effort: default, low, medium, high, xhigh, max」。
+  - 派发层传**无 provider** 的 `zz-no-such-model` → 工具层拒绝：「must use provider/model syntax」。
+  - 定义层（frontmatter 钉坏模型）：`zz-probe-badmodel` **整包不可见** —— `plugin_list` 里没有、两个 subagent 不可派发
+    （`Unknown agent: zz-probe-badmodel:zz-badmodel`）、本会话的插件 subagent 清单里也没有。**宿主不给任何诊断**：
+    用户在「设置 → 插件 → 本地」看不到异常信息，重跑 `install.ps1` 无报错，应用运行日志 / Electron 主日志 /
+    `observability-outbox.jsonl` 里都没有它的条目。
+    **归因只能算推断**：与第4段第二轮（frontmatter 钉 `minimax/MiniMax-M4` 的包正常加载、模型被尊重）以及本仓 `review-agents`
+    （两个 subagent 都钉 `model: minimax/MiniMax-M4` + `effort: high`，正常加载）对照，唯一差异是模型 id 不存在；
+    未做同轮对照 —— 把那两个 agent 的 `model` 改成有效值或删掉再重装一次即可判定。
+- 顺带两条口径：
+  - 第4段「派生子会话不继承父会话模型」不是契约不符，而是宿主有一条 subagent 模型规则（`config_version: 2026-12-03-m4-to-m31f`、
+    `matched_rule_id: m4-subagent-to-m31f`）把 M4 父会话的子会话替换成 `minimax/MiniMax-M3.1-Flash`；显式指定模型时 `decision: "kept"`。
+  - `SubagentStart` 载荷里的 `model` 是**父**模型，`SubagentStop` 里的 `model` 才是子会话实际模型 —— 别拿 Start 的 `model` 当子会话模型。
+- 预检（安装前实跑）：`validate.mjs` 六个包全过；`contract-check.mjs` 源码态 639 项 0 不符（含两个探针包，撤掉后应回到 445）；
+  `test-hooks.mjs` 28/28；探针钩子直调 5 种载荷 stdout 长度 0 / exit 0 / 落盘字段正确；MCP 服务器冒烟
+  （`initialize` / `tools/list` / `tools/call` / 未知工具 `-32602` / `resources/list`）全对。
+- 现场：源码 `plugins/zz-probe*` 与已装副本都还在盘上，8 个探针会话（分叉、新建、6 个子会话 —— 其中 1 个是正式包
+  `review-agents:spec-reviewer`）未归档 —— 待撤。
+
+### 补记：源码探针已撤、8 个会话已归档；**已装副本删不掉，要用户自己删**
+
+- 源码 `plugins/zz-probe` 与 `plugins/zz-probe-badmodel` 已走回收站（`mavis-trash`，可恢复）。
+- 8 个探针会话已归档（`session_update` 置 `archived: true`，逐个读回 `archived: true` / `success: true`）：
+  `mvs_7f51c662507b421b80f11de86539ff80`（probe-fork-source）、`mvs_20a3018be5704862a220eaeafcc74bb9`（probe-new-source）、
+  `mvs_2d1d1fb0defd49f58b17f2ecb3b1244b`（zz-mcp-inherit）、`mvs_cc951f0a77664655879a8333afacdcfb`（zz-mcp-none）、
+  `mvs_e50645d2ab854895ba81f81a7b56c513`（zz-mcp-allow）、`mvs_4991138cb5c9448980213a8d354c82b0`（zz-mcp-narrow）、
+  `mvs_db0938abc1ea4dc2a5bd4a89fa2fd36a`（派发层坏模型）、`mvs_7391f730085540cf8be67c079478b1db`（review-agents:spec-reviewer 核验）。
+- **已装副本没能删掉**：`plugin_uninstall` 与 `plugin_set_enabled` 都返回 `INTERNAL: Plugin System Cloud request was rejected`；
+  `rm --` 对工作区外的目标被回收站拒绝（`Windows trash execution rejected a target outside the workspace`）。
+  → 要用户在自己终端删 `<DataDir>/plugins/zz-probe` 与 `<DataDir>/plugins/zz-probe-badmodel`，
+  或在「设置 → 插件 → 本地」里卸载 `zz-probe`（`zz-probe-badmodel` 界面里看不到，只能手删）。
+- 未删时的后果：已装目录的 `contract-check` 仍是 639 项（源码态已回到 445）；`zz-probe` 的 4 个钩子与自带 MCP 服务器
+  在**新会话**里仍会跑、`probe.jsonl` 继续增长；`zz-probe-badmodel` 不可见、无影响。
+- `v2/plugin-data/hooks/zz-probe/probe.jsonl` 是本轮证据文件，**保留未删**。
+- 三件套实跑（撤源码探针之后）：`validate.mjs` 四个包全过；`contract-check.mjs` 源码态回到 445 项 0 不符、
+  已装态 639 项 0 不符（含两个探针副本）；`test-hooks.mjs` 28/28。
 
 ## 2026-12-06（第13段）`resume` / `clear` 按契约判定不实测，活表该行收窄
 
@@ -40,6 +113,11 @@
 - 仍未决：`fork` 与 `startup` 分不开（要区分得临时把 `source` 写进遥测 = 改源码 + 用户重装）；第4段另两项仍需临时探针包 + 用户跑 `scripts/install.ps1`。
 - 第10段那句「未验：`resume` / `clear` / `compact` 三个 source」按本仓惯例不改，以本段为准。
 - 本段只改 `.agents/HANDOFF.md`（不是包内容）：四个包的 `version` 不用升，不用重装。
+
+### 补记：本段「`resume` 只能由 TUI 产生」已被第14段推翻
+
+- 第14段实测：Desktop 的 `session_fork` 分叉 + 首条消息触发 `SessionStart` 时 `source=resume`；新建会话是 `startup`；
+  `fork` 未观测到，`clear` 仍未验。原文按本仓惯例不改，以第14段为准。
 
 ## 2026-12-06（第12段）review-agents 三条判断题已裁定，包升 0.3.3
 
