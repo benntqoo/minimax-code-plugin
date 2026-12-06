@@ -23,7 +23,7 @@ description: 开发与维护本仓（minimax-code-plugin）的 MiniMax Code 本�
 - `exampleQueries`：官方投稿是 0–3 条、每条非空且 ≤4096 字符；本仓 `contract-check.mjs` 自定更严（1–3 条）。
 - `icon` 必须存在且扩展名与文件魔数相符（png/jpg/jpeg/webp）。`darkIcon` 本地允许，**官方投稿禁止**。
 - 至少保留一种有效能力；Hook-only / Agent-only / App-only 的本地包是合法的。
-- `agents` 字段需要支持 subagent 的宿主版本：**没有 tolerant 解析的老客户端会整包 `MANIFEST_SCHEMA_INVALID`**。本仓三个包都写了 `"agents": []`，若要兼容老客户端可考虑省略（未实测）。
+- `agents` 字段需要支持 subagent 的宿主版本：**没有 tolerant 解析的老客户端会整包 `MANIFEST_SCHEMA_INVALID`**。本仓四个包里，memory-loop / project-guardrails / skill-forge 写的是 `"agents": []`，`review-agents` 写了两个 subagent；若要兼容老客户端可考虑省略 `agents`（未实测）。
 
 ### 包体与路径
 
@@ -81,7 +81,7 @@ description: 开发与维护本仓（minimax-code-plugin）的 MiniMax Code 本�
 3. 跑三件套，全绿再继续。
 4. 安装：**必须由用户在自己终端跑** `powershell -ExecutionPolicy Bypass -File D:\Code\minimax-code-plugin\scripts\install.ps1`。Agent 会话被运行时安全策略拦住，连 `-CheckOnly` 都跑不了。脚本会先 validate → 逐项复制 → 查 `__MINIMAX_PLUGIN_ROOT__` 占位符 → 用 `--root <DataDir>/plugins --dir <name>` 校验**装出来的包**。
 5. 对已装目录再跑 `node scripts/contract-check.mjs "<DataDir>\plugins"`，并逐文件 SHA256 比对源码与已装副本 —— 不一致时宿主实测只代表已装副本。
-6. **开新会话**（钩子配置在会话启动时快照，不热加载）；在 `Settings → Plugins → Local` 确认三个包都在、没有扫描诊断。
+6. **开新会话**（钩子配置在会话启动时快照，不热加载）；在 `Settings → Plugins → Local` 确认四个包都在、没有扫描诊断。
 7. 宿主实测按 `hook-host-verify` 做；验完把结论写回 `.agents/HANDOFF.md` 的活账本。
 
 ## 坑
@@ -100,7 +100,7 @@ description: 开发与维护本仓（minimax-code-plugin）的 MiniMax Code 本�
 
 | 路径 | hooks | darkIcon | agents | 备注 |
 |---|---|---|---|---|
-| 本地安装 `<DataDir>/plugins` | 允许 | 允许 | 允许（需宿主版本） | 本仓三个包只能走这条 |
+| 本地安装 `<DataDir>/plugins` | 允许 | 允许 | 允许（需宿主版本） | 本仓四个包只能走这条 |
 | 官方市场投稿（表单） | **不受理**：勿提交 `hooks` 字段或 Hook JSON，扩展（`modules`）也不受理 | **禁止声明**（当前生产发布只接受默认 `icon`） | 文档未提及 → 视为不在受理范围（**推断**） | 只受理 App / MCP / Skill；更新时 `name` 不能改、需维护权证明、内容变了必须升版本；跨区域要拆两份提交；ZIP 根目录必须直接含 `.minimax-plugin/plugin.json` |
 | 社区仓 `MiniMax-AI/MiniMax-Code-Plugins` | 受理，但布局与字段不同 | 不带 | 不带 | 见 `community-pr-sync` |
 

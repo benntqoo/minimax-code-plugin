@@ -1,15 +1,16 @@
 # minimax-code-plugin
 
 **MiniMax Code 的本地插件源码仓** —— 把 `zcode-plugin`（ZCode 插件市场）里的三个机制插件
-移植成 MiniMax Code 的本地插件：安装一次，钩子直接派发，不需要逐仓库开信任。
+与两个代码评审 subagent 移植成 MiniMax Code 的本地插件：安装一次，钩子直接派发，不需要逐仓库开信任。
 
 | 插件 | 一句话 | 钩子 |
 |---|---|---|
 | [`skill-forge`](plugins/skill-forge) | 多步任务后自动把可复用做法沉淀成**项目级** skill，用的时候顺手修正已有 skill | `Stop` + `SessionStart(compact\|clear)` |
 | [`memory-loop`](plugins/memory-loop) | 闭合记忆回路：agent 收尾时用 `memory-add` 技能写事实候选 → `memory-loop` 技能蒸馏成 `MEMORY.md` → 会话开场自动注入 | `SessionStart` |
 | [`project-guardrails`](plugins/project-guardrails) | 项目级约定、工具规则、会话开场账本索引，由**用户级**插件代读 | `SessionStart` ×2 + `PreToolUse` |
+| [`review-agents`](plugins/review-agents) | 两个只读代码评审 subagent（Standards / Spec 两条轴），移植自上游的两个 reviewer 定义 | 无（Agent-only 包） |
 
-三个插件各成一个独立包，可单独启停。
+四个插件各成一个独立包，可单独启停。
 
 ---
 
@@ -25,7 +26,8 @@ minimax-code-plugin\
 │   │   ├── hooks/hooks.json + *.mjs
 │   │   └── README.md           该插件的移植说明与差异表
 │   ├── memory-loop/
-│   └── project-guardrails/
+│   ├── project-guardrails/
+│   └── review-agents/          Agent-only：agents/<name>.md，没有 hooks / skills
 ├── scripts/
 │   ├── validate.mjs            静态校验（清单/JSON/图标/包体/脚本语法）
 │   ├── contract-check.mjs      宿主契约核对（对照运行时内置的权威参考逐条查）
@@ -54,7 +56,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 
 **装完还要做两件事：**
 
-- MiniMax Code 会**自动扫描**本地插件 —— 在 `Settings → Plugins → Local` 确认三个插件都出现、
+- MiniMax Code 会**自动扫描**本地插件 —— 在 `Settings → Plugins → Local` 确认四个插件都出现、
   没有扫描诊断。
 - **开新会话** —— 钩子配置在会话启动时快照，运行中的会话不会热加载。
 

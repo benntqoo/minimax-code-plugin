@@ -30,6 +30,18 @@
   `review-agents` 靠目录发现（`DISCOVERED`）顺手核对，所以那两处是准确的。
 - 活表对应行按投影规则结账入冷层。
 
+### 补记1：根 README 补上 `review-agents`，`SKILL.md` 的「三个包」改四个
+
+- 触发：用户要求把上一轮盘点出的两处过期表述改掉。
+- `.minimax/skills/mcode-plugin-dev/SKILL.md` 三处：第 26 行「本仓三个包都写了 `agents: []`」→ 四个包里
+  memory-loop / project-guardrails / skill-forge 写 `agents: []`、`review-agents` 写两个 subagent（实查四个清单）；
+  第 84 行「确认三个包都在」→「四个包」；第 103 行「本仓三个包只能走这条」→「四个包」。
+  第 65 行「期望清单固定为三个包」经查仍准确（`EXPECTED` 三个，`review-agents` 走 `DISCOVERED`），未改。
+- 根 `README.md`：插件表补 `review-agents` 一行（Agent-only，钩子列写「无」）。为免自相矛盾，同步改了相邻几处 ——
+  开头「三个机制插件」→「三个机制插件与两个代码评审 subagent」、「三个插件各成一个独立包」→「四个」、
+  安装后的「确认三个插件都出现」→「四个」、目录树补 `review-agents/`。
+- 根 `README.md` 与 `.minimax/skills/` 都不是包内容，四个包的 `version` 不用升，也不用重装。三件套实跑全绿（数字以命令输出为准）。
+
 ## 2026-12-06（第10段）钩子运行时实测三连：`session-rules` 注入已验、分叉首回合触发、主 agent 自发派了插件 subagent
 
 - 触发：用户批准开新会话，实测账本「钩子运行时行为的完整实测」这一项。
