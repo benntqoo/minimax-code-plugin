@@ -13,7 +13,68 @@
 
 | 状态 | 事项 | 备注 |
 |---|---|---|
-| 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。**2026-12-07 复查（`gh pr view`，与上一轮逐项相同，约 26 小时无变化）**：三个都是 `OPEN` + `MERGEABLE`、`isDraft: false`、`mergeStateStatus: UNSTABLE`、`reviewDecision` 为空；`Proof` 检查仍是 2026-12-05 的 `SKIPPED`（#90 15:58:33Z / #91 16:05:20Z / #92 15:58:37Z）；0 评论、0 评审；`updatedAt` 仍停在 2026-12-05T16:02:04Z / 16:05:18Z / 16:02:11Z。**2026-12-07 15:45 二次复查（`gh pr view` / `gh pr list` / `gh api commits`）**：三个 PR 的 state / mergeable / mergeStateStatus / reviewDecision / 评论数 / 评审数 / `Proof` 检查（仍 `SKIPPED`，completedAt 还是 2026-12-05T15:58:33Z / 16:05:20Z / 15:58:37Z，即**从未真正跑过**）/ `updatedAt` 全部与上一轮逐项相同（距上一轮 13.4 小时、距 `updatedAt` 39.7 小时无变化）。**口径更正（本轮新查）**：卡住的不是我们三个 PR 的 CI —— 上游默认分支 HEAD 仍是 2026-11-11T01:07:50Z 的 `321488d`（#72 合并），距今 26.3 天**没有任何提交或合并**；最近更新的 15 个 PR（#90–#104）全部 `OPEN` 且 `mergedAt` 为 null，最近 8 个已合并 PR 里最晚的合并时间是 2026-11-11T01:07Z。所以「等上游 CI 跑完看维护者意见」应改成「上游近 26 天没有处理任何 PR，整条队列未动」；是否重推 1.1.1（图标）、是否换分发渠道，待用户定夺。 |
+| 🟡 | 社区 PR #90 / #91 / #92 挂着等上游处理（已定夺：不重推 1.1.1、不换渠道） | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。**2026-12-07 复查（`gh pr view`，与上一轮逐项相同，约 26 小时无变化）**：三个都是 `OPEN` + `MERGEABLE`、`isDraft: false`、`mergeStateStatus: UNSTABLE`、`reviewDecision` 为空；`Proof` 检查仍是 2026-12-05 的 `SKIPPED`（#90 15:58:33Z / #91 16:05:20Z / #92 15:58:37Z）；0 评论、0 评审；`updatedAt` 仍停在 2026-12-05T16:02:04Z / 16:05:18Z / 16:02:11Z。**2026-12-07 15:45 二次复查（`gh pr view` / `gh pr list` / `gh api commits`）**：三个 PR 的 state / mergeable / mergeStateStatus / reviewDecision / 评论数 / 评审数 / `Proof` 检查（仍 `SKIPPED`，completedAt 还是 2026-12-05T15:58:33Z / 16:05:20Z / 15:58:37Z，即**从未真正跑过**）/ `updatedAt` 全部与上一轮逐项相同（距上一轮 13.4 小时、距 `updatedAt` 39.7 小时无变化）。**口径更正（本轮新查）**：卡住的不是我们三个 PR 的 CI —— 上游默认分支 HEAD 仍是 2026-11-11T01:07:50Z 的 `321488d`（#72 合并），距今 26.3 天**没有任何提交或合并**；最近更新的 15 个 PR（#90–#104）全部 `OPEN` 且 `mergedAt` 为 null，最近 8 个已合并 PR 里最晚的合并时间是 2026-11-11T01:07Z。所以「等上游 CI 跑完看维护者意见」应改成「上游近 26 天没有处理任何 PR，整条队列未动」；是否重推 1.1.1（图标）、是否换分发渠道，待用户定夺。**2026-12-07 定夺（详见第16段）**：**不重推 1.1.1、不换渠道**。图标在社区两种布局里都没有声明位（portable 根清单白名单无 `icon` 且未知字段即 fail；v0.4.0+ 清单字段表也没有 `icon` / `darkIcon`），fork 三个分支里也**没有任何图标文件**；官方投稿不受理 `hooks`、禁止 `darkIcon`、只收 App / MCP / Skill（`agents` 未提及属推断）→ 四个包都不适合；社区仓是唯一能带 hooks 的公开渠道，但明确不支持 custom Agents → `review-agents` 无任何可行公开渠道；当前唯一实际可用的公开分发是**源仓直装**（`README.md:41-47` 已有 `install.ps1` 指引，hooks + agents + 图标全保留）。**新发现（推翻「只差图标」这个前提）**：社区副本与源码有 13 个钩子文件不一致（15 个可逐字节比对的文件里只有 memory-loop `lib/store.mjs` 与 pg `lib/guard.mjs` 一致）；已展开的两处里，三包共用的 `io.mjs` 是**行为差异**（缺放行原因与插件名三级取名，社区副本早于 `1d08789`），pg `entrypoints.mjs` 只是 1.1.2 的一行注释，其余 11 个未展开。复查改**触发式**：上游默认分支有新提交、或任一 PR 出现评论 / 评审 / 状态变化时再查，届时按 `community-pr-sync` 全量同步一次；在此之前不再定时轮询。 |
+
+## 2026-12-07（第16段）分发定夺：社区副本不重推 1.1.1、不换渠道；社区副本与源码有 13 个钩子文件不一致
+
+- 触发：上游停摆（默认分支 26.3 天零提交零合并，见活表 2026-12-07 15:45 补记），用户要求定夺
+  「社区副本是否重推 1.1.1（图标）或换分发渠道」并据此更新待办。
+- **定夺一：不重推 1.1.1（图标）到社区 PR。**
+  - 图标在社区两种布局里都**没有声明位**：portable 根 `plugin.json` 的字段白名单是
+    `$schema` / `name` / `version` / `description` / `author` / `homepage` / `repository` / `license` /
+    `keywords` / `extensions`，**未知字段直接 fail**（上游 `scripts/lib/validation.mjs:16-27` 与 `:50-52`）；
+    v0.4.0+ 清单的字段表只到 `name` / `version` / `description` / `author` / `license` / `homepage` /
+    `repository` / `keywords` / `skills` / `mcpServers` / `hooks`，**没有 `icon` / `darkIcon`**
+    （上游 `proposals/hooks-v0.4-spec.md:60-72`；整份 16324 字符里搜不到 `icon`）。
+  - 上游校验器**不读** `.claude-plugin/plugin.json`（`CLIENT_EXTENSION_NAMESPACES` 只有
+    `io.minimax.mcode`，`validation.mjs:164` 与 `:292-307`）→ 它是否收 `icon` 无证据。
+    口径只能是「没有声明位、无证据会被加载」，**不能说「会被拒」**（被拒只在根清单上验过）。
+  - 社区副本不收 `.minimax-plugin/`（图标声明在那里，见 `community-pr-sync`）；实测 fork
+    `benntqoo/MiniMax-Code-Plugins` 的 `add-memory-loop` / `add-skill-forge` / `add-project-guardrails`
+    三个分支，`plugins/benntqoo/<name>/` 下**没有任何图标文件**。
+  - 上游文档允许带额外资产，但要求文档不得暗示宿主会加载不受支持的组件
+    （`docs/plugin-compatibility.md`）→ 图标文件即使带过去也不作为插件图标生效。
+- **定夺二：不换分发渠道。**
+  - 官方市场投稿（表单）：不受理 `hooks` 字段与 Hook JSON、扩展也不受理、`darkIcon` 禁止声明、
+    只受理 App / MCP / Skill —— 公开文档原文核验（<https://agent.minimax.cn/docs/code/agents/plugin-submission.md>：
+    「当前投稿范围（2026-09-08 核验）：本表单受理 App、MCP、Skill Plugin」「当前第三方表单尚不受理 Hook，
+    请勿提交 `hooks` 字段或 Hook JSON 文件」「当前生产发布仅接受默认 `icon`，请勿声明 `darkIcon`」）。
+    能力表只有 Skill / MCP / App 三行、manifest 字段表也没有 `agents` → `agents` 不在受理范围仍属**推断**
+    （本仓 `.minimax/skills/mcode-plugin-dev/SKILL.md:101-105` 的记录与之一致）→ 四个包都不适合；
+    把钩子插件砍成 Skill-only 提交是另一个产品，不算换渠道。
+  - 社区仓：唯一能带 hooks 的公开渠道（hooks 不是 portable 1.0 能力，但 mcode 0.4.0+ 内联受理、
+    0.3.x 走 `io.minimax.mcode/hooks/hooks.json`，`docs/plugin-compatibility.md`）；但同一文档写明
+    **custom Agents and Commands 不是两种运行时的公开能力** → `review-agents`（agents-only 包）
+    走社区仓也带不了 subagent，**它没有任何可行的公开渠道**。这一条只限社区渠道：本机宿主支持插件
+    subagent（`local-plugin-agents.md`），本地安装不受影响。
+  - 源仓直装：`README.md:41-47` 已有安装段（`powershell -ExecutionPolicy Bypass -File scripts\install.ps1`，
+    默认装到 `<DataDir>/plugins/<name>/`），hooks + agents + `icon` / `darkIcon` 全保留 → 这是当前
+    **唯一实际可用**的公开分发方式；README 已具备指引，本轮不改 README。
+- **新发现（推翻「社区副本只差图标」这个前提）：社区副本与源码有 13 个钩子文件不一致。**
+  - 逐文件比对 fork 三个分支与本仓 HEAD（blob sha / 归一化后 SHA256）：15 个可逐字节比对的文件
+    （`hooks/lib/*.mjs`，以及把 `from "../lib/` 归一化成 `from "./lib/` 之后的入口脚本）里，
+    **只有 2 个一致**（memory-loop `lib/store.mjs`、project-guardrails `lib/guard.mjs`），**13 个不一致**。
+  - 三包共用的 `lib/io.mjs`（社区副本三个分支是同一份）差 47 增 9 删：缺 `emitPass(reason)` 的放行原因、
+    `emitContext` / `emitBlockStop` 的空值 reason，以及 `telemetryPluginName` 的三级取名
+    （`PLUGIN_DATA` 目录名 → 清单 `name` → 路径上溯）。旧实现只有第三级，真实运行时取到的是
+    `plugin-hook-cache/sha256-tree-v1-<hash>` 目录名 —— 即社区副本的遥测 `plugin` 字段仍是哈希。
+    标记串核验（`pluginDataDirName` / `manifestPluginName` / `emitPass(reason)` / `empty_context` /
+    `empty_block_reason`）：`3de4d06` 与社区副本各 0 命中，`1d08789` 与 HEAD 各 7 命中
+    → 社区副本的 `io.mjs` 早于 `1d08789`（12-06 01:58，「统一项目根与遥测」）。
+  - 另一处已展开的是 project-guardrails `lib/entrypoints.mjs`：差异只有 1 行，正是 1.1.2 的注释修正
+    （`v1.1.1` → `上游 zcode-plugin v1.1.1 起`）—— 纯注释，无行为差异。
+  - 版本：社区副本的根 `plugin.json` 与 `.claude-plugin/plugin.json` 都是 **1.1.0**；源码
+    `.minimax-plugin/plugin.json` 是 memory-loop 1.1.1 / skill-forge 1.1.1 / project-guardrails 1.1.2
+    （1.1.2 是 `entrypoints.mjs:17` 的注释修正）。
+  - 边界：入口脚本只归一化了 `../lib/` 前缀；13 个不一致文件里只逐行展开了 2 个（`io.mjs` 是行为差异、
+    pg `entrypoints.mjs` 是纯注释），其余 11 个只到哈希层面；
+    社区副本的 README / SKILL.md 是英文重写版，本轮未比对；1.1.0 的同步过程与三个 PR 正文未复核。
+- **为什么不趁现在同步**：上游 26.3 天没有处理任何 PR，重推只刷新 `updatedAt`；而按 `community-pr-sync`
+  同步三个分支是全量重做（脚本搬运 + 英文 SKILL.md / README + 两套 hooks 文档 + 两个清单升版 +
+  三个 PR 正文改写），成本不小，却仍只是把内容更新到一个没人处理的队列里。
+- **后续触发条件**：上游恢复处理（默认分支出现新提交，或任一 PR 出现评论 / 评审 / 状态变化）时，
+  再按 `community-pr-sync` 全量同步一次；在此之前不再定时轮询。
+- 本段只改 `.agents/HANDOFF.md`（不是包内容）：四个包的 `version` 不用升，不用重装；未提交、未推送。
 
 ## 2026-12-07（第15段）钩子实测剩余两项按契约判定结账
 
