@@ -13,7 +13,7 @@
 
 | 状态 | 事项 | 备注 |
 |---|---|---|
-| 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。**2026-12-07 复查（`gh pr view`，与上一轮逐项相同，约 26 小时无变化）**：三个都是 `OPEN` + `MERGEABLE`、`isDraft: false`、`mergeStateStatus: UNSTABLE`、`reviewDecision` 为空；`Proof` 检查仍是 2026-12-05 的 `SKIPPED`（#90 15:58:33Z / #91 16:05:20Z / #92 15:58:37Z）；0 评论、0 评审；`updatedAt` 仍停在 2026-12-05T16:02:04Z / 16:05:18Z / 16:02:11Z。 |
+| 🟡 | 跟踪社区 PR #90 / #91 / #92 的 CI | 三个 PR 仍 OPEN（2026-12-06 重推到 1.1.0）：#90 skill-forge、#91 memory-loop、#92 project-guardrails。等上游 CI 跑完看维护者意见。源仓已到 1.1.1（图标），社区副本不带图标，是否重推待定。**2026-12-07 复查（`gh pr view`，与上一轮逐项相同，约 26 小时无变化）**：三个都是 `OPEN` + `MERGEABLE`、`isDraft: false`、`mergeStateStatus: UNSTABLE`、`reviewDecision` 为空；`Proof` 检查仍是 2026-12-05 的 `SKIPPED`（#90 15:58:33Z / #91 16:05:20Z / #92 15:58:37Z）；0 评论、0 评审；`updatedAt` 仍停在 2026-12-05T16:02:04Z / 16:05:18Z / 16:02:11Z。**2026-12-07 15:45 二次复查（`gh pr view` / `gh pr list` / `gh api commits`）**：三个 PR 的 state / mergeable / mergeStateStatus / reviewDecision / 评论数 / 评审数 / `Proof` 检查（仍 `SKIPPED`，completedAt 还是 2026-12-05T15:58:33Z / 16:05:20Z / 15:58:37Z，即**从未真正跑过**）/ `updatedAt` 全部与上一轮逐项相同（距上一轮 13.4 小时、距 `updatedAt` 39.7 小时无变化）。**口径更正（本轮新查）**：卡住的不是我们三个 PR 的 CI —— 上游默认分支 HEAD 仍是 2026-11-11T01:07:50Z 的 `321488d`（#72 合并），距今 26.3 天**没有任何提交或合并**；最近更新的 15 个 PR（#90–#104）全部 `OPEN` 且 `mergedAt` 为 null，最近 8 个已合并 PR 里最晚的合并时间是 2026-11-11T01:07Z。所以「等上游 CI 跑完看维护者意见」应改成「上游近 26 天没有处理任何 PR，整条队列未动」；是否重推 1.1.1（图标）、是否换分发渠道，待用户定夺。 |
 
 ## 2026-12-07（第15段）钩子实测剩余两项按契约判定结账
 
