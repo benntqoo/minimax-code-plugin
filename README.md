@@ -84,6 +84,8 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 
 两个只读代码评审 subagent：`standards-reviewer` 按仓库规范与坏味道基线审 diff，`spec-reviewer` 对照原始规格找缺失、多做与做错。Agent-only 包，无 hooks / skills，需要宿主支持插件 subagent。详见 [`plugins/review-agents/README.md`](plugins/review-agents/README.md)。
 
+> 分工说明：`review-agents` 为通用双轴评审包；JTStudio 审查流程由 [`zcode-plugin`](https://github.com/benntqoo/zcode-plugin) 的 `jtstudio-code-review` 承担，MiniMax 不承担 JTStudio 审查执行。
+
 ### 与 ZCode 版的差异（移植必读）
 
 | 项 | ZCode | MiniMax Code（本仓） |

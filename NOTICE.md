@@ -1,12 +1,13 @@
 # NOTICE
 
-本仓库的三个插件是 `zcode-plugin`（ZCode 插件市场）中同名插件的 **MiniMax Code 移植版**。
+本仓库的四个插件（三个机制插件与一个评审 subagent 插件）均移植自 `zcode-plugin`（ZCode 插件市场）的对应插件或子智能体定义，为 **MiniMax Code 移植版**。
 
 | 本包 | 上游来源 | 上游许可 |
 |---|---|---|
 | `plugins/skill-forge` | `zcode-plugin/plugins/skill-forge` | MIT |
 | `plugins/memory-loop` | `zcode-plugin/plugins/memory-loop` | MIT |
 | `plugins/project-guardrails` | `zcode-plugin/plugins/project-guardrails` | MIT |
+| `plugins/review-agents` | `zcode-plugin/subagents/standards-reviewer.md`、`spec-reviewer.md` | MIT |
 
 上游作品：`zcode-plugin`，Copyright (c) 2026 Jrtou，MIT 许可。
 

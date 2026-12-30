@@ -84,6 +84,8 @@ Reads project declarations on behalf of the repo as a user-level plugin: injects
 
 Two read-only code-review subagents: `standards-reviewer` checks diffs against repo conventions and a code-smell baseline; `spec-reviewer` compares diffs against the original requirement for missing, extra, or wrong behavior. Agent-only package (no hooks or skills); requires host support for plugin subagents. See [`plugins/review-agents/README.md`](plugins/review-agents/README.md).
 
+> Scope note: `review-agents` is a general-purpose review package; the JTStudio review workflow is handled by `jtstudio-code-review` in [`zcode-plugin`](https://github.com/benntqoo/zcode-plugin), and MiniMax does not perform JTStudio review execution.
+
 ### Differences from ZCode (porting notes)
 
 | Item | ZCode | MiniMax Code (this repo) |

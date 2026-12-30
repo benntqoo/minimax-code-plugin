@@ -4,6 +4,8 @@
 移植自上游 `zcode-plugin` 的 `subagents/standards-reviewer.md` 与 `subagents/spec-reviewer.md`，
 定义方式按 MiniMax Code 宿主 3.1.24 的实测结果改过，不是照抄。
 
+> **分工说明**：`review-agents` 为通用评审包；JTStudio 审查流程由 `zcode-plugin` 的 `jtstudio-code-review` 承担，MiniMax 不承担 JTStudio 审查执行。
+
 ## 两个 agent
 
 | agent | 派发名 | 只回答 |
@@ -56,7 +58,7 @@ task agent_name="review-agents:standards-reviewer"
 
 1. 改完跑**整仓**校验（不能只 `--dir`，`install.ps1` 任一包失败即中止）：
    `node scripts/validate.mjs`、`node scripts/contract-check.mjs`
-2. **由用户在自己终端跑** `powershell -ExecutionPolicy Bypass -File D:\Code\minimax-code-plugin\scripts\install.ps1`
+2. **由用户在自己终端跑** `powershell -ExecutionPolicy Bypass -File D:\Code\JTStudio\minimax-code-plugin\scripts\install.ps1`
    （Agent 会话被运行时安全策略拦住）。脚本遍历 `plugins/` 下所有目录，新包自动安装。
 3. **开新会话**，在 `Settings → Plugins → Local` 确认 `review-agents` 出现且没有扫描诊断。
 4. 宿主实测：显式派一次两个 agent，用 `session_get` 核模型与档位，
