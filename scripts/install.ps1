@@ -131,6 +131,6 @@ Write-Host ""
 Write-Host "全部插件已安装。" -ForegroundColor Green
 Write-Host "下一步："
 Write-Host "  1. MiniMax Code 会自动扫描本地插件（Settings → Plugins → Local）——"
-Write-Host "     确认三个插件都出现且没有扫描诊断。"
+Write-Host "     确认四个插件都出现且没有扫描诊断。"
 Write-Host "  2. **开新会话** —— hook 配置在会话启动时快照，运行中的会话不会热加载。"
 Write-Host "  3. 验证：见仓库根 README.md 的「验证」一节。"

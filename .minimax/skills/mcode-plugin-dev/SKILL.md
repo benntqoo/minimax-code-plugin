@@ -79,7 +79,7 @@ description: 开发与维护本仓（minimax-code-plugin）的 MiniMax Code 本�
 1. 改 `plugins/<name>/`（清单 / 钩子 / 技能 / 脚本）。
 2. 包内容变了就升 `.minimax-plugin/plugin.json` 的 `version`（社区副本另见 `community-pr-sync`）。
 3. 跑三件套，全绿再继续。
-4. 安装：**必须由用户在自己终端跑** `powershell -ExecutionPolicy Bypass -File D:\Code\minimax-code-plugin\scripts\install.ps1`。Agent 会话被运行时安全策略拦住，连 `-CheckOnly` 都跑不了。脚本会先 validate → 逐项复制 → 查 `__MINIMAX_PLUGIN_ROOT__` 占位符 → 用 `--root <DataDir>/plugins --dir <name>` 校验**装出来的包**。
+4. 安装：**必须由用户在自己终端跑** `powershell -ExecutionPolicy Bypass -File D:\Code\JTStudio\minimax-code-plugin\scripts\install.ps1`。Agent 会话被运行时安全策略拦住，连 `-CheckOnly` 都跑不了。脚本会先 validate → 逐项复制 → 查 `__MINIMAX_PLUGIN_ROOT__` 占位符 → 用 `--root <DataDir>/plugins --dir <name>` 校验**装出来的包**。
 5. 对已装目录再跑 `node scripts/contract-check.mjs "<DataDir>\plugins"`，并逐文件 SHA256 比对源码与已装副本 —— 不一致时宿主实测只代表已装副本。
 6. **开新会话**（钩子配置在会话启动时快照，不热加载）；在 `Settings → Plugins → Local` 确认四个包都在、没有扫描诊断。
 7. 宿主实测按 `hook-host-verify` 做；验完把结论写回 `.agents/HANDOFF.md` 的活账本。
