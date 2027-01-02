@@ -1,3 +1,9 @@
+> [!WARNING]
+> **This repository is retired and no longer maintained. All ongoing development has moved to [`siltloop`](https://github.com/benntqoo/siltloop) (with built-in MiniMax Code support via `siltloop install --harness minimax`).**
+>
+> - **New GitHub repository**: https://github.com/benntqoo/siltloop
+> - **npm package**: https://www.npmjs.com/package/siltloop (`npm install -g siltloop` or `npx siltloop install --harness minimax`)
+
 <p align="center">
   <img src="docs/images/banner.png" alt="minimax-code-plugin — Local plugins for MiniMax Code" width="100%" />
 </p>
